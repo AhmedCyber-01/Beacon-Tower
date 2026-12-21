@@ -1,17 +1,19 @@
-import json
 import subprocess
 import sys
+from datetime import UTC
 
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import create_engine, inspect
 
-from backend.database.models import Base, IntelligenceRecord, Observable
+from backend.database.models import Base
 from backend.scheduler.pipeline_jobs import run_enrichment, run_extraction
 from backend.stix.exporter import build_bundle
 from backend.tests.helpers import Router, kev, public_resolver
 from backend.tests.pipeline_helpers import ingest, text_item
 
 
-def test_extraction_task_processes_pending_records_and_locks(factory, make_source, settings, coordinator):
+def test_extraction_task_processes_pending_records_and_locks(
+    factory, make_source, settings, coordinator
+):
     source = make_source(source_name="A")
     ingest(factory, source, text_item("1", "R", "bad 91.214.124.9"))
     held = coordinator.acquire_lock("extract", 60)
@@ -23,12 +25,15 @@ def test_extraction_task_processes_pending_records_and_locks(factory, make_sourc
     assert coordinator.acquire_lock("extract", 60)  # lock was released afterwards
 
 
-def test_enrichment_task_skips_when_locked_and_reports_skipped_providers(factory, settings, coordinator):
+def test_enrichment_task_skips_when_locked_and_reports_skipped_providers(
+    factory, settings, coordinator
+):
     held = coordinator.acquire_lock("enrich", 60)
     assert run_enrichment(factory, settings, coordinator)["status"] == "skipped"
     coordinator.release_lock("enrich", held)
-    result = run_enrichment(factory, settings, coordinator, transport=Router({}).transport,
-                            resolver=public_resolver)
+    result = run_enrichment(
+        factory, settings, coordinator, transport=Router({}).transport, resolver=public_resolver
+    )
     assert result["status"] == "done" and "epss" in result["skipped_providers"]
 
 
@@ -40,11 +45,29 @@ def test_collection_to_stix_end_to_end(factory, make_source, settings, coordinat
     assert outcome.status == "success"
     cfg = settings.model_copy(update={"enrich_external": True})
     assert run_extraction(factory, cfg, coordinator)["new_observables"] == 2
-    epss = Router({"api.first.org": {"body": {"data": [{"cve": "CVE-2026-0001", "epss": "0.5",
-                                                        "percentile": "0.9", "date": "2026-12-20"}]}},
-                   "services.nvd.nist.gov": {"body": {"vulnerabilities": []}}})
-    assert run_enrichment(factory, cfg, coordinator, transport=epss.transport,
-                          resolver=public_resolver)["errors"] == 0
+    epss = Router(
+        {
+            "api.first.org": {
+                "body": {
+                    "data": [
+                        {
+                            "cve": "CVE-2026-0001",
+                            "epss": "0.5",
+                            "percentile": "0.9",
+                            "date": "2026-12-20",
+                        }
+                    ]
+                }
+            },
+            "services.nvd.nist.gov": {"body": {"vulnerabilities": []}},
+        }
+    )
+    assert (
+        run_enrichment(
+            factory, cfg, coordinator, transport=epss.transport, resolver=public_resolver
+        )["errors"]
+        == 0
+    )
     with factory() as session:
         bundle = build_bundle(session)
     vulns = {o["name"]: o for o in bundle["objects"] if o["type"] == "vulnerability"}
@@ -57,7 +80,10 @@ def _alembic(url, *args):
     env = {"PATH": "/usr/bin:/bin", "NW_DATABASE_URL": url}
     return subprocess.run(
         [sys.executable, "-m", "alembic", "-x", f"url={url}", *args],
-        capture_output=True, text=True, env=env, check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
 
 
@@ -72,8 +98,9 @@ def test_migrations_build_the_same_schema_as_the_models(tmp_path):
 
 def _dummy_row(table, **given):
     """A value for every NOT NULL column, so old schemas can be filled without the ORM."""
+    from datetime import datetime
+
     import sqlalchemy as sa
-    from datetime import datetime, timezone
 
     row = dict(given)
     for column in table.columns:
@@ -89,7 +116,7 @@ def _dummy_row(table, **given):
         elif isinstance(kind, sa.JSON):
             row[column.name] = [] if column.name == "allowed_domains" else {}
         elif isinstance(kind, sa.DateTime):
-            row[column.name] = datetime.now(timezone.utc)
+            row[column.name] = datetime.now(UTC)
         else:
             row[column.name] = "x"
     return row
@@ -103,8 +130,12 @@ def test_migrations_upgrade_a_module_1_database_without_losing_rows(tmp_path):
     engine = create_engine(url)
     sources = sa.Table("sources", sa.MetaData(), autoload_with=engine)
     with engine.begin() as connection:
-        connection.execute(sources.insert().values(_dummy_row(sources, source_name="SYNTHETIC old", id=1)))
-        connection.execute(sources.insert().values(_dummy_row(sources, source_name="Real old", id=2)))
+        connection.execute(
+            sources.insert().values(_dummy_row(sources, source_name="SYNTHETIC old", id=1))
+        )
+        connection.execute(
+            sources.insert().values(_dummy_row(sources, source_name="Real old", id=2))
+        )
     assert _alembic(url, "upgrade", "head").returncode == 0
     inspector = inspect(create_engine(url))
     assert {"observables", "enrichments", "entities"} <= set(inspector.get_table_names())

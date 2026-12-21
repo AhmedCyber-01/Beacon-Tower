@@ -9,6 +9,8 @@ these routes off, for example before exposing the API anywhere else.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
@@ -31,7 +33,9 @@ def summary(session: Session = Depends(get_session)) -> dict:
 
 
 @router.get("/records", response_model=schemas.RecordPage)
-def records(limit: int = Query(15, ge=1, le=50), session: Session = Depends(get_session)):
+def records(
+    limit: int = Query(15, ge=1, le=50), session: Session = Depends(get_session)
+) -> dict[str, Any]:
     return list_records(
         source_id=None,
         q=None,

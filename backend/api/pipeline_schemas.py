@@ -1,4 +1,5 @@
 """Response models for observables, enrichment and pipeline status."""
+
 from __future__ import annotations
 
 from datetime import datetime

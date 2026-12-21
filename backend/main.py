@@ -20,6 +20,7 @@ from backend.api.pipeline_routes import router as pipeline_router
 from backend.api.routes import router
 from backend.config import Settings, get_settings
 from backend.database.db import init_db, make_engine, make_session_factory
+from backend.observability import install as install_observability
 from backend.services.source_service import seed_sources
 
 DASHBOARD_DIR = Path(__file__).parent / "dashboard"
@@ -59,6 +60,7 @@ def create_app(
     app.state.settings = settings
     app.state.session_factory = factory
     app.state.enqueue = enqueue or _default_enqueue
+    install_observability(app, factory)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

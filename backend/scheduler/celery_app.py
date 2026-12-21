@@ -11,6 +11,7 @@ from celery import Celery
 from celery.signals import worker_ready
 
 from backend.config import get_settings
+from backend.observability import install_celery_hooks
 
 settings = get_settings()
 
@@ -50,10 +51,14 @@ celery_app.conf.update(
         },
         "maintenance": {"task": "nightwatch.maintenance", "schedule": 900.0},
         "extract-pending": {
-            "task": "nightwatch.extract_pending", "schedule": 60.0, "options": {"expires": 60},
+            "task": "nightwatch.extract_pending",
+            "schedule": 60.0,
+            "options": {"expires": 60},
         },
         "enrich-pending": {
-            "task": "nightwatch.enrich_pending", "schedule": 120.0, "options": {"expires": 120},
+            "task": "nightwatch.enrich_pending",
+            "schedule": 120.0,
+            "options": {"expires": 120},
         },
     },
 )
@@ -64,3 +69,6 @@ def _prepare_database(**_kwargs) -> None:
     from backend.database.db import init_db
 
     init_db()
+
+
+install_celery_hooks()

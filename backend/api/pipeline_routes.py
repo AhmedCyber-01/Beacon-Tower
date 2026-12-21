@@ -1,7 +1,9 @@
 """Module 2 API: observables, entities, enrichment status and STIX export."""
+
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -47,7 +49,9 @@ def _summary(obs: Observable, sources: list[str]) -> dict:
         "id": obs.id,
         "type": obs.obs_type,
         "value": obs.value,
-        "defanged_value": defang(obs.value) if obs.obs_type in ("url", "domain", "ipv4", "ipv6") else obs.value,
+        "defanged_value": (
+            defang(obs.value) if obs.obs_type in ("url", "domain", "ipv4", "ipv6") else obs.value
+        ),
         "first_seen": obs.first_seen,
         "last_seen": obs.last_seen,
         "source_count": obs.source_count,
@@ -68,7 +72,7 @@ def list_observables(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     session: Session = Depends(get_session),
-):
+) -> dict[str, Any]:
     filters = [Observable.source_count >= min_sources]
     if type:
         filters.append(Observable.obs_type == type)
@@ -94,7 +98,7 @@ def list_observables(
 
 
 @router.get("/observables/{observable_id}", response_model=out.ObservableDetail)
-def get_observable(observable_id: int, session: Session = Depends(get_session)):
+def get_observable(observable_id: int, session: Session = Depends(get_session)) -> dict[str, Any]:
     obs = session.get(Observable, observable_id)
     if obs is None:
         raise HTTPException(404, "observable not found")
@@ -106,8 +110,22 @@ def get_observable(observable_id: int, session: Session = Depends(get_session)):
         .limit(500)
     ).all()
     sightings = [
-        {**{c: getattr(s, c) for c in ("event_id", "source_id", "field", "start", "end",
-                                       "snippet", "was_defanged", "seen_at")}, "source_name": name}
+        {
+            **{
+                c: getattr(s, c)
+                for c in (
+                    "event_id",
+                    "source_id",
+                    "field",
+                    "start",
+                    "end",
+                    "snippet",
+                    "was_defanged",
+                    "seen_at",
+                )
+            },
+            "source_name": name,
+        }
         for s, name in rows
     ]
     data = _summary(obs, sorted({s["source_name"] for s in sightings}))
@@ -121,7 +139,7 @@ def list_entities(
     kind: str | None = Query(None, pattern="^(malware|threat-actor)$"),
     limit: int = Query(100, ge=1, le=500),
     session: Session = Depends(get_session),
-):
+) -> list[dict[str, Any]]:
     query = (
         select(Entity, func.count(EntityMention.id))
         .outerjoin(EntityMention, EntityMention.entity_id == Entity.id)
@@ -132,14 +150,19 @@ def list_entities(
     if kind:
         query = query.where(Entity.kind == kind)
     return [
-        {**{c: getattr(e, c) for c in ("id", "kind", "name", "aliases", "first_seen",
-                                       "last_seen", "is_demo")}, "mention_count": count}
+        {
+            **{
+                c: getattr(e, c)
+                for c in ("id", "kind", "name", "aliases", "first_seen", "last_seen", "is_demo")
+            },
+            "mention_count": count,
+        }
         for e, count in session.execute(query)
     ]
 
 
 @router.get("/enrichment/providers", response_model=list[out.ProviderStatus])
-def enrichment_providers(request: Request):
+def enrichment_providers(request: Request) -> list[dict[str, Any]]:
     return provider_report(request.app.state.settings)
 
 
@@ -150,7 +173,7 @@ def stix_bundle(
     type: list[str] = Query(default=[], description="indicator types to include"),
     limit: int = Query(1000, ge=1, le=5000),
     session: Session = Depends(get_session),
-):
+) -> JSONResponse:
     wanted = {t for t in type if t in {i.value for i in IocType}}
     bundle = build_bundle(
         session, include_demo=include_demo, since=since, types=wanted or None, limit=limit
@@ -159,7 +182,7 @@ def stix_bundle(
 
 
 @router.post("/pipeline/run", status_code=202, dependencies=[Depends(require_admin)])
-def run_pipeline(request: Request):
+def run_pipeline(request: Request) -> dict[str, Any]:
     """Queue extraction and enrichment now instead of waiting for the next beat tick."""
     try:
         from backend.scheduler.pipeline_jobs import enrich_pending_task, extract_pending_task

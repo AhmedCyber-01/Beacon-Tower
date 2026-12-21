@@ -4,11 +4,12 @@ Ids are derived from the content (UUIDv5), so exporting the same indicator twice
 the same object id and downstream tools can de-duplicate. Anything that came from demo
 sources is excluded unless asked for, and is then labelled ``demo-data`` everywhere.
 """
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import stix2
@@ -61,8 +62,8 @@ def _identity() -> stix2.Identity:
         id=stix_id("identity", "nightwatch-ai"),
         name="NIGHTWATCH AI",
         identity_class="system",
-        created=datetime(2026, 1, 1, tzinfo=timezone.utc),
-        modified=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        created=datetime(2026, 1, 1, tzinfo=UTC),
+        modified=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
 
@@ -123,7 +124,10 @@ def build_bundle(
 
     for obs in observables:
         common = _common(identity.id, obs.first_seen, obs.last_seen, obs.is_demo)
-        extra = {"x_nightwatch_source_count": obs.source_count, **_enrichment_props(enrichments.get(obs.id, []))}
+        extra = {
+            "x_nightwatch_source_count": obs.source_count,
+            **_enrichment_props(enrichments.get(obs.id, [])),
+        }
         if obs.obs_type == IocType.CVE.value:
             sid = stix_id("vulnerability", obs.value)
             objects.append(
@@ -140,7 +144,11 @@ def build_bundle(
             if pattern is None:
                 continue
             sid = stix_id("indicator", f"{obs.obs_type}:{obs.value}")
-            shown = defang(obs.value) if obs.obs_type in ("url", "domain", "ipv4", "ipv6") else obs.value
+            shown = (
+                defang(obs.value)
+                if obs.obs_type in ("url", "domain", "ipv4", "ipv6")
+                else obs.value
+            )
             objects.append(
                 stix2.Indicator(
                     id=sid,
@@ -181,16 +189,21 @@ def build_bundle(
                 sid = stix_id("malware", entity.name)
                 objects.append(
                     stix2.Malware(
-                        id=sid, name=_label(entity.name, entity.is_demo), is_family=True,
-                        aliases=entity.aliases or None, **common,
+                        id=sid,
+                        name=_label(entity.name, entity.is_demo),
+                        is_family=True,
+                        aliases=entity.aliases or None,
+                        **common,
                     )
                 )
             else:
                 sid = stix_id("threat-actor", entity.name)
                 objects.append(
                     stix2.ThreatActor(
-                        id=sid, name=_label(entity.name, entity.is_demo),
-                        aliases=entity.aliases or None, **common,
+                        id=sid,
+                        name=_label(entity.name, entity.is_demo),
+                        aliases=entity.aliases or None,
+                        **common,
                     )
                 )
             entity_ids[entity.id] = sid
@@ -214,9 +227,7 @@ def build_bundle(
                 report_types=["threat-report"],
                 published=record.published_at or record.collected_at,
                 object_refs=sorted(refs_by_event[record.event_id]),
-                external_references=[
-                    {"source_name": record.source_name, "url": record.source_url}
-                ],
+                external_references=[{"source_name": record.source_name, "url": record.source_url}],
                 **common,
             )
             objects.append(report)

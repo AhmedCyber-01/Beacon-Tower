@@ -1,4 +1,5 @@
 import json
+from datetime import UTC
 
 import pytest
 import stix2
@@ -52,7 +53,10 @@ def test_bundle_parses_with_the_stix2_library_and_has_every_object_type(seeded):
     assert {"identity", "indicator", "vulnerability", "report", "malware", "threat-actor"} <= kinds
     patterns = {o["pattern"] for o in bundle.objects if o["type"] == "indicator"}
     assert "[ipv4-addr:value = '91.214.124.9']" in patterns
-    assert "[file:hashes.'SHA-256' = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824']" in patterns
+    assert (
+        "[file:hashes.'SHA-256' = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824']"
+        in patterns
+    )
     assert "[email-addr:value = 'ops@bad-mail.xyz']" in patterns
     assert "[url:value = 'https://bad-c2.xyz/a']" in patterns
     report = next(o for o in bundle.objects if o["type"] == "report")
@@ -65,7 +69,9 @@ def test_demo_data_is_excluded_by_default_and_labelled_when_included(seeded):
         with_demo = build_bundle(session, include_demo=True)
     assert "198.51.100.23" not in without and "DEMO DATA" not in without
     demo_objects = [o for o in with_demo["objects"] if "DEMO DATA" in o.get("name", "")]
-    assert demo_objects and all(o["labels"] == ["demo-data"] and o["x_nightwatch_demo"] for o in demo_objects)
+    assert demo_objects and all(
+        o["labels"] == ["demo-data"] and o["x_nightwatch_demo"] for o in demo_objects
+    )
     assert any("198.51.100.23" in o.get("pattern", "") for o in demo_objects)
 
 
@@ -82,19 +88,38 @@ def test_type_filter_since_and_limit(seeded):
         only_ips = build_bundle(session, types={"ipv4"})
         types = {o["type"] for o in only_ips["objects"]}
         assert {"identity", "indicator", "report"} <= types and "vulnerability" not in types
-        assert all(o["pattern"].startswith("[ipv4-addr") for o in only_ips["objects"] if o["type"] == "indicator")
-        assert len(build_bundle(session, limit=1)["objects"]) < len(build_bundle(session)["objects"])
-        from datetime import datetime, timezone
-        assert build_bundle(session, since=datetime(2100, 1, 1, tzinfo=timezone.utc))["objects"][0]["type"] == "identity"
+        assert all(
+            o["pattern"].startswith("[ipv4-addr")
+            for o in only_ips["objects"]
+            if o["type"] == "indicator"
+        )
+        assert len(build_bundle(session, limit=1)["objects"]) < len(
+            build_bundle(session)["objects"]
+        )
+        from datetime import datetime
+
+        assert (
+            build_bundle(session, since=datetime(2100, 1, 1, tzinfo=UTC))["objects"][0]["type"]
+            == "identity"
+        )
 
 
 def test_enrichment_is_carried_as_custom_properties(seeded):
     from backend.database.models import Enrichment
     from backend.utils import utcnow
+
     with seeded() as session:
         obs = session.scalar(select(Observable).where(Observable.value == "CVE-2024-3400"))
-        session.add(Enrichment(observable_id=obs.id, provider="epss", status="ok", data={"epss": 0.9},
-                               fetched_at=utcnow(), expires_at=utcnow()))
+        session.add(
+            Enrichment(
+                observable_id=obs.id,
+                provider="epss",
+                status="ok",
+                data={"epss": 0.9},
+                fetched_at=utcnow(),
+                expires_at=utcnow(),
+            )
+        )
         session.commit()
         vuln = next(o for o in build_bundle(session)["objects"] if o["type"] == "vulnerability")
     assert vuln["x_nightwatch_epss"] == {"epss": 0.9}
@@ -110,8 +135,13 @@ def test_pattern_escaping_and_unknown_types():
 
 
 def test_observables_need_a_key(client):
-    for path in ("/api/v1/observables", "/api/v1/observables/1", "/api/v1/entities",
-                 "/api/v1/stix/bundle", "/api/v1/enrichment/providers"):
+    for path in (
+        "/api/v1/observables",
+        "/api/v1/observables/1",
+        "/api/v1/entities",
+        "/api/v1/stix/bundle",
+        "/api/v1/enrichment/providers",
+    ):
         assert client.get(path).status_code == 401
     assert client.post("/api/v1/pipeline/run", headers=READER).status_code == 403
 
@@ -126,7 +156,12 @@ def test_list_and_filter_observables(client):
     assert demo["is_demo"] is True and demo["label"] == "DEMO DATA"
     assert client.get("/api/v1/observables?type=cve", headers=READER).json()["total"] == 1
     assert client.get("/api/v1/observables?min_sources=2", headers=READER).json()["total"] == 1
-    assert all(not i["is_demo"] for i in client.get("/api/v1/observables?include_demo=false", headers=READER).json()["items"])
+    assert all(
+        not i["is_demo"]
+        for i in client.get("/api/v1/observables?include_demo=false", headers=READER).json()[
+            "items"
+        ]
+    )
     assert client.get("/api/v1/observables?q=BAD-C2", headers=READER).json()["total"] >= 1
     assert client.get("/api/v1/observables?type=bogus", headers=READER).status_code == 422
     assert client.get("/api/v1/observables?limit=1000", headers=READER).status_code == 422
@@ -143,7 +178,10 @@ def test_observable_detail_has_evidence(client):
 def test_entities_and_providers_endpoints(client):
     entities = client.get("/api/v1/entities", headers=READER).json()
     assert {(e["kind"], e["name"]) for e in entities} == {
-        ("threat-actor", "APT28"), ("malware", "Emotet"), ("malware", "LockBit")}
+        ("threat-actor", "APT28"),
+        ("malware", "Emotet"),
+        ("malware", "LockBit"),
+    }
     assert next(e for e in entities if e["name"] == "LockBit")["is_demo"] is True
     assert client.get("/api/v1/entities?kind=malware", headers=READER).json()
     providers = client.get("/api/v1/enrichment/providers", headers=READER).json()
@@ -155,7 +193,9 @@ def test_stix_endpoint(client):
     assert response.headers["content-type"].startswith(STIX_MEDIA_TYPE.split(";")[0])
     assert response.json()["type"] == "bundle"
     assert "198.51.100.23" not in response.text
-    assert "198.51.100.23" in client.get("/api/v1/stix/bundle?include_demo=true", headers=READER).text
+    assert (
+        "198.51.100.23" in client.get("/api/v1/stix/bundle?include_demo=true", headers=READER).text
+    )
 
 
 def test_records_and_sources_carry_the_demo_flag(client):
