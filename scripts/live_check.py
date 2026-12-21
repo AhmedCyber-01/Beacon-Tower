@@ -4,6 +4,7 @@
 
 Sources that need a key are tried only when the key is set in the environment.
 """
+
 from __future__ import annotations
 
 import sys
@@ -12,30 +13,55 @@ from pathlib import Path
 
 from backend.config import Settings
 from backend.database.db import init_db, make_engine, make_session_factory
-from backend.database.models import CollectionRun, Source
+from backend.database.models import CollectionRun
 from backend.scheduler.locks import MemoryCoordinator
 from backend.services.runner import execute_collection
 from backend.services.source_service import create_source
 
-KEV_MIRROR = ("https://raw.githubusercontent.com/cisagov/kev-data/develop/"
-              "known_exploited_vulnerabilities.json")
+KEV_MIRROR = (
+    "https://raw.githubusercontent.com/cisagov/kev-data/develop/"
+    "known_exploited_vulnerabilities.json"
+)
 CHECKS = [
     # name, type, url, options, credential setting
-    ("CISA KEV (cisa.gov)", "cisa_kev",
-     "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
-     {}, None),
+    (
+        "CISA KEV (cisa.gov)",
+        "cisa_kev",
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+        {},
+        None,
+    ),
     ("CISA KEV (GitHub mirror)", "cisa_kev", KEV_MIRROR, {}, None),
-    ("CISA ICS advisories (CSAF)", "cisa_csaf",
-     "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/changes.csv",
-     {"initial_limit": 3}, None),
-    ("CISA advisories (RSS)", "rss", "https://www.cisa.gov/cybersecurity-advisories/all.xml",
-     {}, None),
+    (
+        "CISA ICS advisories (CSAF)",
+        "cisa_csaf",
+        "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/changes.csv",
+        {"initial_limit": 3},
+        None,
+    ),
+    (
+        "CISA advisories (RSS)",
+        "rss",
+        "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+        {},
+        None,
+    ),
     ("SANS ISC (RSS)", "rss", "https://isc.sans.edu/rssfeed_full.xml", {}, None),
     ("PyPI updates (RSS transport check)", "rss", "https://pypi.org/rss/updates.xml", {}, None),
-    ("URLhaus", "urlhaus", "https://urlhaus-api.abuse.ch/v1", {"limit": 25},
-     "cred_urlhaus_auth_key"),
-    ("AlienVault OTX", "otx", "https://otx.alienvault.com/api/v1",
-     {"max_pages": 1, "page_size": 10}, "cred_otx_api_key"),
+    (
+        "URLhaus",
+        "urlhaus",
+        "https://urlhaus-api.abuse.ch/v1",
+        {"limit": 25},
+        "cred_urlhaus_auth_key",
+    ),
+    (
+        "AlienVault OTX",
+        "otx",
+        "https://otx.alienvault.com/api/v1",
+        {"max_pages": 1, "page_size": 10},
+        "cred_otx_api_key",
+    ),
 ]
 
 
@@ -49,20 +75,31 @@ def run_checks() -> dict:
         coordinator = MemoryCoordinator()
         for name, kind, url, options, credential in CHECKS:
             if credential and not getattr(settings, credential).get_secret_value():
-                results[name] = {"ok": False, "skipped": True,
-                                 "detail": f"NW_{credential.upper()} not set"}
+                results[name] = {
+                    "ok": False,
+                    "skipped": True,
+                    "detail": f"NW_{credential.upper()} not set",
+                }
                 continue
             try:
                 with factory() as session:
                     source_id = create_source(
                         session,
-                        {"source_name": name, "source_type": kind, "base_url": url,
-                         "enabled": True, "polling_interval": 3600, "options": options},
+                        {
+                            "source_name": name,
+                            "source_type": kind,
+                            "base_url": url,
+                            "enabled": True,
+                            "polling_interval": 3600,
+                            "options": options,
+                        },
                         settings,
                     ).id
                     session.commit()
                 outcome = execute_collection(
-                    source_id, session_factory=factory, coordinator=coordinator,
+                    source_id,
+                    session_factory=factory,
+                    coordinator=coordinator,
                     settings=settings,
                 )
                 with factory() as session:

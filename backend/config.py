@@ -3,6 +3,7 @@
 Secrets only ever come from the environment. They are never written to the
 database, returned by the API or logged.
 """
+
 from __future__ import annotations
 
 from functools import lru_cache

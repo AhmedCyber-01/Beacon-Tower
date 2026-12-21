@@ -4,6 +4,7 @@ Workers:  celery -A backend.scheduler.celery_app worker -Q collect,maintenance
 Onion:    celery -A backend.scheduler.celery_app worker -Q onion
 Beat:     celery -A backend.scheduler.celery_app beat
 """
+
 from __future__ import annotations
 
 from celery import Celery

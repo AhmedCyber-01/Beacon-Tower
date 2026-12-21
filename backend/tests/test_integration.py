@@ -2,8 +2,9 @@
 
 Exercises DNS checking, address pinning, the full pipeline and recovery.
 """
-import threading
+
 import json
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -46,16 +47,23 @@ def server():
 def test_three_integrations_end_to_end(server, settings, factory, make_source, coordinator):
     handler, port = server
     handler.script = {
-        "/kev.json": [(503, "text/plain", b"busy"),
-                      (200, "application/json", json.dumps(kev("CVE-2026-0001")).encode())],
+        "/kev.json": [
+            (503, "text/plain", b"busy"),
+            (200, "application/json", json.dumps(kev("CVE-2026-0001")).encode()),
+        ],
         "/feed.xml": [(200, "application/rss+xml", rss(("1", "News", "Body")).encode())],
         "/advisory": [(200, "text/html", b"<title>Adv</title><p>Text</p>")],
         "/robots.txt": [(404, "text/plain", b"")],
     }
-    local = settings.model_copy(update={
-        "allowed_domains": "localhost", "private_hosts": "localhost", "http_hosts": "localhost",
-        "allow_loopback": True, "allowed_ports": str(port),
-    })
+    local = settings.model_copy(
+        update={
+            "allowed_domains": "localhost",
+            "private_hosts": "localhost",
+            "http_hosts": "localhost",
+            "allow_loopback": True,
+            "allowed_ports": str(port),
+        }
+    )
 
     async def loopback(host, _port):
         return ["127.0.0.1"]
@@ -68,8 +76,13 @@ def test_three_integrations_end_to_end(server, settings, factory, make_source, c
     ]
 
     def go(source_id):
-        return execute_collection(source_id, session_factory=factory, coordinator=coordinator,
-                                  settings=local, resolver=loopback)
+        return execute_collection(
+            source_id,
+            session_factory=factory,
+            coordinator=coordinator,
+            settings=local,
+            resolver=loopback,
+        )
 
     first = go(ids[0])
     assert (first.status, first.retryable) == ("failed", True)
@@ -81,12 +94,19 @@ def test_three_integrations_end_to_end(server, settings, factory, make_source, c
     assert all(host == f"localhost:{port}" for _, host in handler.seen)  # pinned, Host kept
 
 
-def test_loopback_is_blocked_without_the_explicit_exception(server, settings, factory,
-                                                           make_source, coordinator):
+def test_loopback_is_blocked_without_the_explicit_exception(
+    server, settings, factory, make_source, coordinator
+):
     handler, port = server
-    strict = settings.model_copy(update={
-        "allowed_domains": "localhost", "http_hosts": "localhost", "allowed_ports": str(port)})
+    strict = settings.model_copy(
+        update={
+            "allowed_domains": "localhost",
+            "http_hosts": "localhost",
+            "allowed_ports": str(port),
+        }
+    )
     source = make_source("cisa_kev", f"http://localhost:{port}/kev.json")
-    outcome = execute_collection(source, session_factory=factory, coordinator=coordinator,
-                                 settings=strict)
+    outcome = execute_collection(
+        source, session_factory=factory, coordinator=coordinator, settings=strict
+    )
     assert outcome.status == "failed" and handler.seen == []

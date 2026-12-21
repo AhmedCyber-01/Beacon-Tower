@@ -1,4 +1,5 @@
 """Run one collection job end to end and record exactly what happened."""
+
 from __future__ import annotations
 
 import asyncio
@@ -70,15 +71,29 @@ def execute_collection(
         return _skip("another worker is collecting this source")
     try:
         return _run_locked(
-            source_id, session_factory, coordinator, settings, trigger, task_id, attempt,
-            transport, resolver,
+            source_id,
+            session_factory,
+            coordinator,
+            settings,
+            trigger,
+            task_id,
+            attempt,
+            transport,
+            resolver,
         )
     finally:
         coordinator.release_lock(lock_name, token)
 
 
 def _run_locked(
-    source_id, session_factory, coordinator, settings, trigger, task_id, attempt, transport,
+    source_id,
+    session_factory,
+    coordinator,
+    settings,
+    trigger,
+    task_id,
+    attempt,
+    transport,
     resolver,
 ) -> RunOutcome:
     now = utcnow()
@@ -99,15 +114,23 @@ def _run_locked(
         kind: SourceType | None = SOURCE_TYPES.get(source.source_type)
         source.last_attempt_at = now
         run = CollectionRun(
-            source_id=source.id, status="running", trigger=trigger, task_id=task_id,
-            attempt=attempt, started_at=now,
+            source_id=source.id,
+            status="running",
+            trigger=trigger,
+            task_id=task_id,
+            attempt=attempt,
+            started_at=now,
         )
         session.add(run)
         session.commit()
         run_id = run.id
         config = SourceConfig(
-            source.id, source.source_name, source.source_type, source.base_url,
-            dict(source.options), dict(source.cursor),
+            source.id,
+            source.source_name,
+            source.source_type,
+            source.base_url,
+            dict(source.options),
+            dict(source.cursor),
         )
         policy = build_policy(source, settings)
         budget = None if source.daily_quota is None else source.daily_quota - source.quota_used
@@ -123,8 +146,13 @@ def _run_locked(
             float(config.options.get("min_request_interval_seconds", 0) or 0),
         )
         client = SafeHttpClient(
-            settings, policy, transport=transport, resolver=resolver, coordinator=coordinator,
-            rate_key=urlsplit(config.base_url).hostname or str(source_id), min_interval=interval,
+            settings,
+            policy,
+            transport=transport,
+            resolver=resolver,
+            coordinator=coordinator,
+            rate_key=urlsplit(config.base_url).hostname or str(source_id),
+            min_interval=interval,
         )
         rate = client.rate
         rate.request_budget = budget
@@ -147,8 +175,13 @@ def _run_locked(
 
 
 def _persist(
-    session_factory, settings: Settings, source_id: int, run_id: int,
-    result: FetchResult | None, fault: CollectionFault | None, rate: RateState,
+    session_factory,
+    settings: Settings,
+    source_id: int,
+    run_id: int,
+    result: FetchResult | None,
+    fault: CollectionFault | None,
+    rate: RateState,
 ) -> RunOutcome:
     secrets = settings.secret_values()
     with session_factory() as session:
@@ -160,7 +193,9 @@ def _persist(
             for item_fault in result.item_faults:
                 session.add(
                     CollectionErrorLog(
-                        source_id=source_id, run_id=run_id, error_type=item_fault.error_type,
+                        source_id=source_id,
+                        run_id=run_id,
+                        error_type=item_fault.error_type,
                         message=redact(item_fault.message, secrets),
                         item_ref=redact(item_fault.ref, secrets),
                     )
@@ -222,8 +257,11 @@ def _persist(
             source.last_error_type, source.last_error_message = fault.error_type, message
             session.add(
                 CollectionErrorLog(
-                    source_id=source_id, run_id=run_id, error_type=fault.error_type,
-                    message=message, retryable=fault.retryable,
+                    source_id=source_id,
+                    run_id=run_id,
+                    error_type=fault.error_type,
+                    message=message,
+                    retryable=fault.retryable,
                 )
             )
             _apply_health(source, fault, finished, settings)

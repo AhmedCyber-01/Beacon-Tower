@@ -8,6 +8,7 @@ Three levels:
 
 This is exact matching after normalisation. It does not detect paraphrases.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -23,8 +24,16 @@ from backend.processors.validator import IntelligenceEvent
 
 _NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://nightwatch.local/events")
 _MUTABLE_FIELDS = (
-    "title", "description", "content", "published_at", "source_url", "content_type",
-    "tags", "extraction_status", "content_hash", "source_name",
+    "title",
+    "description",
+    "content",
+    "published_at",
+    "source_url",
+    "content_type",
+    "tags",
+    "extraction_status",
+    "content_hash",
+    "source_name",
 )
 
 

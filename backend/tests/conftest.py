@@ -24,8 +24,7 @@ def _isolate_environment(monkeypatch):
 def settings(tmp_path):
     return Settings(
         _env_file=None,
-        database_url=os.environ.get("NW_TEST_DATABASE_URL")
-        or f"sqlite:///{tmp_path / 'test.db'}",
+        database_url=os.environ.get("NW_TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 'test.db'}",
         admin_api_key="test-admin-key",
         read_api_key="test-read-key",
         allowed_domains="feeds.example.org,www.cisa.gov,otx.alienvault.com,"
@@ -88,9 +87,13 @@ def make_source(factory):
 def run(factory, coordinator, settings):
     def execute(source_id, router, **overrides):
         return execute_collection(
-            source_id, session_factory=factory, coordinator=coordinator,
-            settings=overrides.pop("settings", settings), transport=router.transport,
-            resolver=public_resolver, **overrides,
+            source_id,
+            session_factory=factory,
+            coordinator=coordinator,
+            settings=overrides.pop("settings", settings),
+            transport=router.transport,
+            resolver=public_resolver,
+            **overrides,
         )
 
     return execute

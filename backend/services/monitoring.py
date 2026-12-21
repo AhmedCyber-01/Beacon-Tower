@@ -1,4 +1,5 @@
 """Dashboard statistics, computed from the database on every request."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -28,9 +29,11 @@ def quota_status(source: Source, now: datetime) -> dict:
         # A remaining count from a window that has already reset is stale.
         "rate_limit_remaining": None if reset and reset <= now else source.rate_limit_remaining,
         "rate_limit_reset_at": reset,
-        "cooling_down_until": source.next_allowed_at
-        if source.next_allowed_at and source.next_allowed_at > now
-        else None,
+        "cooling_down_until": (
+            source.next_allowed_at
+            if source.next_allowed_at and source.next_allowed_at > now
+            else None
+        ),
     }
 
 
@@ -125,18 +128,31 @@ def dashboard_summary(session: Session, now: datetime | None = None) -> dict:
         ],
         "recent_runs": [
             {
-                "id": r.id, "source_name": name, "status": r.status, "trigger": r.trigger,
-                "attempt": r.attempt, "started_at": r.started_at, "finished_at": r.finished_at,
-                "fetched": r.fetched_count, "new": r.new_count, "updated": r.updated_count,
-                "unchanged": r.unchanged_count, "duplicates": r.duplicate_count,
-                "rejected": r.rejected_count, "error_type": r.error_type,
+                "id": r.id,
+                "source_name": name,
+                "status": r.status,
+                "trigger": r.trigger,
+                "attempt": r.attempt,
+                "started_at": r.started_at,
+                "finished_at": r.finished_at,
+                "fetched": r.fetched_count,
+                "new": r.new_count,
+                "updated": r.updated_count,
+                "unchanged": r.unchanged_count,
+                "duplicates": r.duplicate_count,
+                "rejected": r.rejected_count,
+                "error_type": r.error_type,
             }
             for r, name in recent_runs
         ],
         "recent_errors": [
             {
-                "id": e.id, "source_name": name, "occurred_at": e.occurred_at,
-                "error_type": e.error_type, "message": e.message, "item_ref": e.item_ref,
+                "id": e.id,
+                "source_name": name,
+                "occurred_at": e.occurred_at,
+                "error_type": e.error_type,
+                "message": e.message,
+                "item_ref": e.item_ref,
                 "retryable": e.retryable,
             }
             for e, name in errors

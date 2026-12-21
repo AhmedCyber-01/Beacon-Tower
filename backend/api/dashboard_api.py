@@ -6,6 +6,7 @@ settings, reviews and every write action stay behind the API keys under /api/v1.
 Compose binds the port to 127.0.0.1. Set NW_DASHBOARD_OPEN_READ=false to switch
 these routes off, for example before exposing the API anywhere else.
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -32,6 +33,11 @@ def summary(session: Session = Depends(get_session)) -> dict:
 @router.get("/records", response_model=schemas.RecordPage)
 def records(limit: int = Query(15, ge=1, le=50), session: Session = Depends(get_session)):
     return list_records(
-        source_id=None, q=None, tag=None, include_duplicates=False,
-        limit=limit, offset=0, session=session,
+        source_id=None,
+        q=None,
+        tag=None,
+        include_duplicates=False,
+        limit=limit,
+        offset=0,
+        session=session,
     )

@@ -24,9 +24,7 @@ URL = "https://feeds.example.org/data"
 
 
 def fetch(settings, router, url=URL, **kwargs):
-    client = SafeHttpClient(
-        settings, POLICY, transport=router.transport, resolver=public_resolver
-    )
+    client = SafeHttpClient(settings, POLICY, transport=router.transport, resolver=public_resolver)
     return asyncio.run(client.get(url, **kwargs)), client
 
 

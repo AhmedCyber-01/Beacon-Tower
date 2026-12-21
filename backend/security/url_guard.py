@@ -7,6 +7,7 @@ A URL is fetched only if:
    host as private, e.g. a self-hosted MISP). Link-local and cloud metadata
    addresses are always refused.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -15,8 +16,8 @@ import hashlib
 import ipaddress
 import re
 import socket
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Awaitable, Callable
 from urllib.parse import urlsplit
 
 from backend.errors import BlockedURLError, TemporaryError
@@ -70,7 +71,7 @@ def validate_url(url: str, policy: UrlPolicy) -> ValidatedURL:
         ipaddress.ip_address(host)
     except ValueError:
         if not _HOSTNAME.match(host):
-            raise BlockedURLError("host name is not valid ASCII (use punycode)")
+            raise BlockedURLError("host name is not valid ASCII (use punycode)") from None
     if host.endswith(".onion"):
         raise BlockedURLError("onion addresses are only reachable through the isolated collector")
     if host not in policy.allowed_hosts:

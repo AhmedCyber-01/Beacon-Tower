@@ -1,7 +1,8 @@
 """FastAPI application factory.
 
-    uvicorn backend.main:create_app --factory
+uvicorn backend.main:create_app --factory
 """
+
 from __future__ import annotations
 
 import logging
@@ -86,8 +87,9 @@ def create_app(
         try:
             import redis
 
-            redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2,
-                                 socket_timeout=2).ping()
+            redis.Redis.from_url(
+                settings.redis_url, socket_connect_timeout=2, socket_timeout=2
+            ).ping()
             checks["redis"] = "ok"
         except Exception:
             checks["redis"] = "unavailable"

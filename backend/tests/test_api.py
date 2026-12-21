@@ -15,20 +15,31 @@ def queued():
 
 @pytest.fixture
 def client(settings, engine, queued):
-    app = create_app(
-        settings, engine, enqueue=lambda *a: queued.append(a) or "task-1", seed=False
-    )
+    app = create_app(settings, engine, enqueue=lambda *a: queued.append(a) or "task-1", seed=False)
     with TestClient(app) as client:
         yield client
 
 
 def new_source(**changes):
-    return {"source_name": "KEV", "source_type": "cisa_kev",
-            "base_url": "https://feeds.example.org/kev.json", "enabled": True, **changes}
+    return {
+        "source_name": "KEV",
+        "source_type": "cisa_kev",
+        "base_url": "https://feeds.example.org/kev.json",
+        "enabled": True,
+        **changes,
+    }
 
 
-@pytest.mark.parametrize("path", ["/api/v1/sources", "/api/v1/records", "/api/v1/errors",
-                                  "/api/v1/dashboard/summary", "/api/v1/runs"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/sources",
+        "/api/v1/records",
+        "/api/v1/errors",
+        "/api/v1/dashboard/summary",
+        "/api/v1/runs",
+    ],
+)
 def test_authentication_required(client, path):
     assert client.get(path).status_code == 401
     assert client.get(path, headers={"X-API-Key": "wrong"}).status_code == 401
@@ -43,8 +54,16 @@ def test_source_crud(client, queued):
     created = client.post("/api/v1/sources", json=new_source(), headers=ADMIN)
     assert created.status_code == 201, created.text
     body = created.json()
-    for name in ("source_name", "source_type", "base_url", "enabled", "polling_interval",
-                 "authentication_method", "last_successful_run", "reliability_rating"):
+    for name in (
+        "source_name",
+        "source_type",
+        "base_url",
+        "enabled",
+        "polling_interval",
+        "authentication_method",
+        "last_successful_run",
+        "reliability_rating",
+    ):
         assert name in body
     sid = body["id"]
     assert client.post("/api/v1/sources", json=new_source(), headers=ADMIN).status_code == 422
@@ -81,20 +100,25 @@ def test_unsafe_source_configs_rejected(client, changes):
 
 
 def test_terms_review_required_to_enable(client):
-    body = new_source(source_type="ransomware_live",
-                      base_url="https://api.ransomware.live/v2/recentvictims", enabled=False)
+    body = new_source(
+        source_type="ransomware_live",
+        base_url="https://api.ransomware.live/v2/recentvictims",
+        enabled=False,
+    )
     sid = client.post("/api/v1/sources", json=body, headers=ADMIN).json()["id"]
     url = f"/api/v1/sources/{sid}"
     assert client.patch(url, json={"enabled": True}, headers=ADMIN).status_code == 422
-    ok = client.patch(url, json={"enabled": True, "options": {"terms_reviewed": True}},
-                      headers=ADMIN)
+    ok = client.patch(
+        url, json={"enabled": True, "options": {"terms_reviewed": True}}, headers=ADMIN
+    )
     assert ok.status_code == 200
 
 
 def test_records_reviews_reliability_and_dashboard(client, run):
     first = client.post("/api/v1/sources", json=new_source(), headers=ADMIN).json()["id"]
-    second = client.post("/api/v1/sources", json=new_source(source_name="Mirror"),
-                         headers=ADMIN).json()["id"]
+    second = client.post(
+        "/api/v1/sources", json=new_source(source_name="Mirror"), headers=ADMIN
+    ).json()["id"]
     empty = client.get("/api/v1/dashboard/summary", headers=READER).json()["totals"]
     assert empty["total_records"] == 0 and empty["latest_collection_at"] is None
 
@@ -105,13 +129,18 @@ def test_records_reviews_reliability_and_dashboard(client, run):
 
     totals = client.get("/api/v1/dashboard/summary", headers=READER).json()["totals"]
     assert (totals["total_records"], totals["unique_records"], totals["duplicate_records"]) == (
-        4, 2, 2)
+        4,
+        2,
+        2,
+    )
     assert (totals["successful_jobs"], totals["failed_jobs"], totals["errors_24h"]) == (2, 1, 1)
     assert totals["active_sources"] == 2 and totals["latest_collection_at"]
 
     page = client.get("/api/v1/records", headers=READER).json()
     assert page["total"] == 2
-    assert client.get("/api/v1/records?include_duplicates=true", headers=READER).json()["total"] == 4
+    assert (
+        client.get("/api/v1/records?include_duplicates=true", headers=READER).json()["total"] == 4
+    )
     assert client.get("/api/v1/records?q=CVE-2026-0002", headers=READER).json()["total"] == 1
     assert client.get("/api/v1/records?tag=cve-2026-0001", headers=READER).json()["total"] == 1
     assert client.get("/api/v1/records?q=%25", headers=READER).json()["total"] == 0
@@ -121,8 +150,10 @@ def test_records_reviews_reliability_and_dashboard(client, run):
     assert {a["source_name"] for a in detail["attributions"]} == {"KEV", "Mirror"}
 
     review = {"verdict": "refuted", "analyst": "tester"}
-    assert client.post(f"/api/v1/records/{event}/reviews", json=review,
-                       headers=READER).status_code == 403
+    assert (
+        client.post(f"/api/v1/records/{event}/reviews", json=review, headers=READER).status_code
+        == 403
+    )
     reviewed = client.post(f"/api/v1/records/{event}/reviews", json=review, headers=ADMIN)
     assert reviewed.json()["claim_status"] == "refuted"
     history = client.get(f"/api/v1/sources/{first}/reliability", headers=READER).json()

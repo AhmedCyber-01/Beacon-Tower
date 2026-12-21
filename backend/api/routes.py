@@ -1,7 +1,8 @@
 """REST API under /api/v1."""
+
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import String, cast, func, or_, select
@@ -71,7 +72,9 @@ def create_source(
     body: schemas.SourceCreate, request: Request, session: Session = Depends(get_session)
 ):
     try:
-        source = source_service.create_source(session, body.model_dump(), request.app.state.settings)
+        source = source_service.create_source(
+            session, body.model_dump(), request.app.state.settings
+        )
     except source_service.SourceConfigError as exc:
         raise HTTPException(422, str(exc)) from exc
     session.commit()
@@ -85,12 +88,15 @@ def get_source(source_id: int, session: Session = Depends(get_session)):
 
 @router.patch("/sources/{source_id}", response_model=schemas.SourceOut, dependencies=admin)
 def patch_source(
-    source_id: int, body: schemas.SourceUpdate, request: Request,
+    source_id: int,
+    body: schemas.SourceUpdate,
+    request: Request,
     session: Session = Depends(get_session),
 ):
     source = _source(session, source_id)
     changes = {
-        k: v for k, v in body.model_dump(exclude_unset=True).items()
+        k: v
+        for k, v in body.model_dump(exclude_unset=True).items()
         if v is not None or k == "daily_quota"
     }
     try:
@@ -162,9 +168,11 @@ def list_records(
     items = session.scalars(
         select(IntelligenceRecord)
         .where(*filters)
-        .order_by(IntelligenceRecord.collected_at.desc(),
-                  IntelligenceRecord.published_at.desc().nulls_last(),
-                  IntelligenceRecord.event_id)
+        .order_by(
+            IntelligenceRecord.collected_at.desc(),
+            IntelligenceRecord.published_at.desc().nulls_last(),
+            IntelligenceRecord.event_id,
+        )
         .limit(limit)
         .offset(offset)
     )
@@ -206,8 +214,10 @@ def get_raw(event_id: str, session: Session = Depends(get_session)):
 
 
 @router.post(
-    "/records/{event_id}/reviews", response_model=schemas.RecordWithAttribution,
-    status_code=201, dependencies=admin,
+    "/records/{event_id}/reviews",
+    response_model=schemas.RecordWithAttribution,
+    status_code=201,
+    dependencies=admin,
 )
 def review_record(
     event_id: str, body: schemas.ReviewCreate, session: Session = Depends(get_session)
@@ -232,8 +242,10 @@ def review_record(
 
 @router.get("/runs", response_model=list[schemas.RunOut])
 def list_runs(
-    source_id: int | None = None, status: str | None = None,
-    limit: int = Query(50, ge=1, le=200), session: Session = Depends(get_session),
+    source_id: int | None = None,
+    status: str | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    session: Session = Depends(get_session),
 ):
     query = select(CollectionRun).order_by(CollectionRun.id.desc()).limit(limit)
     if source_id is not None:
@@ -245,7 +257,8 @@ def list_runs(
 
 @router.get("/errors", response_model=list[schemas.ErrorOut])
 def list_errors(
-    source_id: int | None = None, limit: int = Query(50, ge=1, le=200),
+    source_id: int | None = None,
+    limit: int = Query(50, ge=1, le=200),
     session: Session = Depends(get_session),
 ):
     query = select(CollectionErrorLog).order_by(CollectionErrorLog.id.desc()).limit(limit)

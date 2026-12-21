@@ -4,6 +4,7 @@ It never opens a Tor connection itself. It asks the isolated *onion gateway*
 (a separate container with no database, Redis or API credentials) to fetch an
 allowlisted page, then treats the returned text as untrusted input.
 """
+
 from __future__ import annotations
 
 import httpx
@@ -28,8 +29,14 @@ from backend.security.url_guard import validate_onion_url
 _ERRORS = {
     cls.error_type: cls
     for cls in (
-        AccessRestrictedError, BlockedURLError, MalformedResponseError, PermanentHTTPError,
-        RateLimitedError, ResponseTooLargeError, TemporaryError, UnsafeContentError,
+        AccessRestrictedError,
+        BlockedURLError,
+        MalformedResponseError,
+        PermanentHTTPError,
+        RateLimitedError,
+        ResponseTooLargeError,
+        TemporaryError,
+        UnsafeContentError,
         ConfigurationError,
     )
 }
@@ -61,8 +68,12 @@ class OnionCollector(BaseCollector):
                 is_html = "html" in payload["content_type"]
                 parser = parse_html_page if is_html else parse_plain_text
                 result.items.append(parser(body, url, ["onion", *options.get("tags", [])]))
-            except (PermanentHTTPError, MalformedResponseError, ResponseTooLargeError,
-                    UnsafeContentError) as exc:
+            except (
+                PermanentHTTPError,
+                MalformedResponseError,
+                ResponseTooLargeError,
+                UnsafeContentError,
+            ) as exc:
                 self.bad_item(result, url, str(exc))
             except CollectionFault as exc:
                 if not result.items:

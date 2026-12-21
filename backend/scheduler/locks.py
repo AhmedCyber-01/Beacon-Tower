@@ -1,4 +1,5 @@
 """Distributed locks and rate-limit slots (Redis), with an in-memory version."""
+
 from __future__ import annotations
 
 import threading
@@ -27,7 +28,7 @@ class RedisCoordinator:
         self.prefix = prefix
 
     @classmethod
-    def from_url(cls, url: str) -> "RedisCoordinator":
+    def from_url(cls, url: str) -> RedisCoordinator:
         return cls(redis.Redis.from_url(url, socket_timeout=5, socket_connect_timeout=5))
 
     def acquire_lock(self, name: str, ttl: int) -> str | None:

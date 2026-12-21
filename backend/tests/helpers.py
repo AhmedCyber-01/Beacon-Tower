@@ -1,4 +1,5 @@
 """Fakes shared by the tests. All data here is synthetic."""
+
 from __future__ import annotations
 
 import json
@@ -21,8 +22,12 @@ class Stream(httpx.AsyncByteStream):
             yield self.body[start : start + 4096]
 
 
-def reply(status: int = 200, body: bytes | str | dict | list = b"",
-          content_type: str = "application/json", headers: dict | None = None) -> httpx.Response:
+def reply(
+    status: int = 200,
+    body: bytes | str | dict | list = b"",
+    content_type: str = "application/json",
+    headers: dict | None = None,
+) -> httpx.Response:
     if isinstance(body, (dict, list)):
         body = json.dumps(body)
     if isinstance(body, str):
@@ -59,11 +64,17 @@ def kev(*cves: str, description: str = "Synthetic flaw for testing.") -> dict:
         "catalogVersion": "test",
         "vulnerabilities": [
             {
-                "cveID": cve, "vendorProject": "ExampleVendor", "product": "ExampleProduct",
+                "cveID": cve,
+                "vendorProject": "ExampleVendor",
+                "product": "ExampleProduct",
                 "vulnerabilityName": f"Synthetic vulnerability {cve}",
-                "dateAdded": "2026-01-15", "shortDescription": description,
-                "requiredAction": "Patch.", "dueDate": "2026-02-05",
-                "knownRansomwareCampaignUse": "Unknown", "cwes": ["CWE-79"], "notes": "",
+                "dateAdded": "2026-01-15",
+                "shortDescription": description,
+                "requiredAction": "Patch.",
+                "dueDate": "2026-02-05",
+                "knownRansomwareCampaignUse": "Unknown",
+                "cwes": ["CWE-79"],
+                "notes": "",
             }
             for cve in cves
         ],

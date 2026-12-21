@@ -2,6 +2,7 @@
 
 CISA's RSS advisory feed is handled by ``rss_collector.RssCollector``.
 """
+
 from __future__ import annotations
 
 import csv
@@ -121,15 +122,19 @@ class CsafAdvisoryCollector(BaseCollector):
             pending = [r for r in rows if r > (last[0], last[1] or "")]
             batch = pending[: self.int_option("max_per_run", 25, maximum=200)]
         else:
-            batch = rows[-self.int_option("initial_limit", 15, maximum=200):]
+            batch = rows[-self.int_option("initial_limit", 15, maximum=200) :]
 
         for timestamp, path in batch:
             url = urljoin(self.source.base_url, path)
             try:
                 response = await self.client.get(url, accept=JSON_TYPES)
                 result.items.append(self._item(url, path, response.content))
-            except (PermanentHTTPError, MalformedResponseError, ResponseTooLargeError,
-                    UnsafeContentError) as exc:
+            except (
+                PermanentHTTPError,
+                MalformedResponseError,
+                ResponseTooLargeError,
+                UnsafeContentError,
+            ) as exc:
                 # This one document is broken; record it and carry on.
                 self.bad_item(result, path, str(exc))
             except CollectionFault as exc:
@@ -178,8 +183,12 @@ class CsafAdvisoryCollector(BaseCollector):
         _walk_vendors((payload.get("product_tree") or {}).get("branches"), vendors)
 
         content = "\n\n".join(
-            [f"{advisory_id}: {title}", f"CVEs: {', '.join(cves)}", *notes,
-             *list(dict.fromkeys(details))]
+            [
+                f"{advisory_id}: {title}",
+                f"CVEs: {', '.join(cves)}",
+                *notes,
+                *list(dict.fromkeys(details)),
+            ]
         )
         return RawItem(
             external_id=advisory_id,

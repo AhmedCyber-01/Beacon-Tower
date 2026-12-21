@@ -30,16 +30,27 @@ FALLBACK = "https://feeds.example.org/"
 
 def item(external_id="a", title="Title", content="Body text", **extra):
     return RawItem(
-        external_id=external_id, raw=f"{external_id}|{title}|{content}".encode(),
-        content_type="text", source_url=FALLBACK + external_id, title=title, content=content,
-        published_at="2026-01-02T03:04:05Z", **extra,
+        external_id=external_id,
+        raw=f"{external_id}|{title}|{content}".encode(),
+        content_type="text",
+        source_url=FALLBACK + external_id,
+        title=title,
+        content=content,
+        published_at="2026-01-02T03:04:05Z",
+        **extra,
     )
 
 
 @pytest.mark.parametrize(
     "value",
-    ["2026-01-05T10:00:00Z", "2026-01-05 10:00:00 UTC", "Mon, 05 Jan 2026 10:00:00 GMT",
-     1767607200, "1767607200", "2026-01-05"],
+    [
+        "2026-01-05T10:00:00Z",
+        "2026-01-05 10:00:00 UTC",
+        "Mon, 05 Jan 2026 10:00:00 GMT",
+        1767607200,
+        "1767607200",
+        "2026-01-05",
+    ],
 )
 def test_date_formats(value):
     assert parse_datetime(value).date().isoformat() == "2026-01-05"
@@ -58,7 +69,10 @@ def test_rss_atom_and_rdf():
       <updated>2026-01-05T00:00:00Z</updated><category term="CVE"/></entry></feed>"""
     entry = parse_feed(atom, FALLBACK)[0]
     assert (entry.external_id, entry.source_url, entry.tags) == (
-        "urn:1", "https://feeds.example.org/a", ["CVE"])
+        "urn:1",
+        "https://feeds.example.org/a",
+        ["CVE"],
+    )
     rdf = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
       xmlns="http://purl.org/rss/1.0/"><channel/><item><title>R</title>
       <link>https://feeds.example.org/r</link></item></rdf:RDF>"""
@@ -109,21 +123,36 @@ def test_extraction_status():
 
 def test_validator_rejects_bad_records_and_future_dates():
     base = dict(
-        event_id=make_event_id(1, "a"), source_id=1, source_name="s", external_id="a",
-        title="t", description="", content="c", published_at=utcnow() + timedelta(days=400),
-        collected_at=utcnow(), source_url=FALLBACK, content_hash="0" * 64,
-        content_type="json", tags=[], extraction_status="complete",
+        event_id=make_event_id(1, "a"),
+        source_id=1,
+        source_name="s",
+        external_id="a",
+        title="t",
+        description="",
+        content="c",
+        published_at=utcnow() + timedelta(days=400),
+        collected_at=utcnow(),
+        source_url=FALLBACK,
+        content_hash="0" * 64,
+        content_type="json",
+        tags=[],
+        extraction_status="complete",
     )
     assert validate_record(base).published_at is None
-    for change in ({"title": ""}, {"content_hash": "x"}, {"source_url": "javascript:1"},
-                   {"content_type": "exe"}):
+    for change in (
+        {"title": ""},
+        {"content_hash": "x"},
+        {"source_url": "javascript:1"},
+        {"content_type": "exe"},
+    ):
         with pytest.raises(RecordValidationError):
             validate_record({**base, **change})
 
 
 def test_content_hash_ignores_case_and_spacing():
     assert compute_content_hash("A  Title", "Body\n\ntext") == compute_content_hash(
-        "a title", "BODY text")
+        "a title", "BODY text"
+    )
     assert compute_content_hash("a", "b c") != compute_content_hash("a b", "c")
 
 
@@ -179,8 +208,9 @@ def test_update_keeps_history_and_promotes_followers(factory, make_source, inges
     assert changed.revision == 2 and changed.duplicate_of is None
     assert second.duplicate_of is None and third.duplicate_of == second.event_id
     with factory() as session:
-        assert len(list(session.scalars(
-            select(RawDocument).where(RawDocument.source_id == one)))) == 2
+        assert (
+            len(list(session.scalars(select(RawDocument).where(RawDocument.source_id == one)))) == 2
+        )
 
 
 def test_raw_and_normalised_are_separate(factory, make_source, ingest):
@@ -194,7 +224,9 @@ def test_raw_and_normalised_are_separate(factory, make_source, ingest):
 
 
 def test_one_bad_item_does_not_lose_the_batch(factory, make_source, ingest):
-    stats = ingest(make_source(), item("a"), item("b", title="", content=""), item("c", content="z"))
+    stats = ingest(
+        make_source(), item("a"), item("b", title="", content=""), item("c", content="z")
+    )
     assert (stats.new, stats.rejected) == (2, 1)
 
 

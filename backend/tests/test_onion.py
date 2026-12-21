@@ -1,4 +1,5 @@
 """Onion path: worker -> gateway -> SOCKS5 (fake Tor) -> page. No real Tor traffic."""
+
 import asyncio
 import socket
 import socketserver
@@ -62,8 +63,12 @@ def socks():
 
 
 def gateway_settings(socks_url="socks5h://tor:9050"):
-    return Settings(_env_file=None, onion_allowlist=HOST, onion_gateway_token="synthetic-token",
-                    tor_socks_url=socks_url)
+    return Settings(
+        _env_file=None,
+        onion_allowlist=HOST,
+        onion_gateway_token="synthetic-token",
+        tor_socks_url=socks_url,
+    )
 
 
 def test_fetch_goes_through_socks_with_remote_dns(socks):
@@ -80,8 +85,12 @@ def test_non_socks5h_proxy_refused():
     "response,error",
     [
         (httpx.Response(403), AccessRestrictedError),
-        (httpx.Response(200, headers={"content-type": "text/html"},
-                        content=b"Please complete the CAPTCHA"), AccessRestrictedError),
+        (
+            httpx.Response(
+                200, headers={"content-type": "text/html"}, content=b"Please complete the CAPTCHA"
+            ),
+            AccessRestrictedError,
+        ),
     ],
 )
 def test_gateway_never_bypasses(response, error):
@@ -89,8 +98,9 @@ def test_gateway_never_bypasses(response, error):
         async def __aiter__(self):
             yield response.content
 
-    transport = httpx.MockTransport(lambda r: httpx.Response(
-        response.status_code, headers=response.headers, stream=Stream()))
+    transport = httpx.MockTransport(
+        lambda r: httpx.Response(response.status_code, headers=response.headers, stream=Stream())
+    )
     with pytest.raises(error):
         asyncio.run(fetch_onion(URL, gateway_settings(), transport))
 
@@ -99,14 +109,16 @@ def test_gateway_auth_and_allowlist():
     client = TestClient(create_app(gateway_settings()))
     assert client.post("/fetch", json={"url": URL}).status_code == 401
     other = f"http://{onion_for(b'2' * 32)}/"
-    denied = client.post("/fetch", json={"url": other},
-                         headers={"X-Gateway-Token": "synthetic-token"})
+    denied = client.post(
+        "/fetch", json={"url": other}, headers={"X-Gateway-Token": "synthetic-token"}
+    )
     assert denied.json()["error_type"] == "blocked_url"
 
 
 def collector(settings, transport):
-    source = SourceConfig(1, "onion", "onion", URL, options={
-        "terms_reviewed": True, "authorization_ref": "TEST-1"})
+    source = SourceConfig(
+        1, "onion", "onion", URL, options={"terms_reviewed": True, "authorization_ref": "TEST-1"}
+    )
     client = SafeHttpClient(settings, UrlPolicy(frozenset()))
     instance = OnionCollector(source, client, settings)
     instance.gateway_transport = transport

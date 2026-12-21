@@ -4,6 +4,7 @@ Guarantees: allowlisted hosts, SSRF checks with the resolved IP pinned, manual
 redirect validation, total deadline, bounded (decompressed) response size,
 textual content only, and no attempt to get around 401/403/429/CAPTCHAs.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -12,9 +13,10 @@ import json as jsonlib
 import ssl
 import time
 import zlib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Mapping
+from typing import Any
 
 import httpx
 
@@ -42,15 +44,37 @@ from backend.security.url_guard import (
 )
 from backend.utils import parse_datetime, utcnow
 
-_BINARY_MAGIC = (b"MZ\x90\x00", b"\x7fELF", b"PK\x03\x04", b"%PDF-", b"\x1f\x8b", b"Rar!",
-                 b"7z\xbc\xaf", b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe", b"\xd0\xcf\x11\xe0")
-_CHALLENGE_MARKERS = (b"cf-browser-verification", b"cf_chl_opt", b"<title>just a moment...</title>",
-                      b"attention required! | cloudflare", b"captcha-delivery.com",
-                      b"please complete the captcha", b"verify you are a human")
+_BINARY_MAGIC = (
+    b"MZ\x90\x00",
+    b"\x7fELF",
+    b"PK\x03\x04",
+    b"%PDF-",
+    b"\x1f\x8b",
+    b"Rar!",
+    b"7z\xbc\xaf",
+    b"\xca\xfe\xba\xbe",
+    b"\xcf\xfa\xed\xfe",
+    b"\xd0\xcf\x11\xe0",
+)
+_CHALLENGE_MARKERS = (
+    b"cf-browser-verification",
+    b"cf_chl_opt",
+    b"<title>just a moment...</title>",
+    b"attention required! | cloudflare",
+    b"captcha-delivery.com",
+    b"please complete the captcha",
+    b"verify you are a human",
+)
 
 JSON_TYPES = ("application/json", "text/json", "text/plain", "+json")
-FEED_TYPES = ("application/rss+xml", "application/atom+xml", "application/rdf+xml",
-              "application/xml", "text/xml", "+xml")
+FEED_TYPES = (
+    "application/rss+xml",
+    "application/atom+xml",
+    "application/rdf+xml",
+    "application/xml",
+    "text/xml",
+    "+xml",
+)
 HTML_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
 TEXT_TYPES = ("text/plain", "text/csv", "application/csv")
 
@@ -258,9 +282,7 @@ class SafeHttpClient:
         max_bytes: int | None,
     ) -> HttpResponse:
         limit = max_bytes or self.settings.max_response_bytes
-        timeout = httpx.Timeout(
-            self.settings.read_timeout, connect=self.settings.connect_timeout
-        )
+        timeout = httpx.Timeout(self.settings.read_timeout, connect=self.settings.connect_timeout)
         try:
             async with asyncio.timeout(self.settings.total_timeout):
                 request_url = httpx.URL(target.url)
@@ -356,7 +378,9 @@ class SafeHttpClient:
         if status == 429:
             if retry_after is None:
                 try:  # Telegram reports the delay in the body
-                    retry_after = float(jsonlib.loads(response.content)["parameters"]["retry_after"])
+                    retry_after = float(
+                        jsonlib.loads(response.content)["parameters"]["retry_after"]
+                    )
                 except (ValueError, KeyError, TypeError, RecursionError):
                     retry_after = 60.0
             raise RateLimitedError("HTTP 429 from source", retry_after=retry_after)
@@ -371,7 +395,9 @@ class SafeHttpClient:
         if status != 200:
             raise PermanentHTTPError(f"unexpected HTTP status {status}")
 
-        if detect_challenge(headers, response.content) and "text/html" in headers.get("content-type", ""):
+        if detect_challenge(headers, response.content) and "text/html" in headers.get(
+            "content-type", ""
+        ):
             raise AccessRestrictedError("bot challenge or CAPTCHA page returned; not bypassing")
         mime = headers.get("content-type", "").split(";")[0].strip().lower()
         if not mime or not any(

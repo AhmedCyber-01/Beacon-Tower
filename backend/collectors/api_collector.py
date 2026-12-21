@@ -1,6 +1,7 @@
 """Authenticated and public JSON APIs: URLhaus, AlienVault OTX, MISP,
 Telegram Bot API and ransomware.live.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,8 +22,20 @@ from backend.security.sanitizer import defang, safe_http_url
 from backend.utils import parse_datetime
 
 MAX_INDICATORS = 200
-_NETWORK_TYPES = ("url", "domain", "hostname", "ipv4", "ipv6", "ip-src", "ip-dst", "uri",
-                  "domain|ip", "ip-src|port", "ip-dst|port", "email")
+_NETWORK_TYPES = (
+    "url",
+    "domain",
+    "hostname",
+    "ipv4",
+    "ipv6",
+    "ip-src",
+    "ip-dst",
+    "uri",
+    "domain|ip",
+    "ip-src|port",
+    "ip-dst|port",
+    "email",
+)
 
 
 def _show_indicator(kind: str, value: str) -> str:
@@ -98,8 +111,10 @@ class _PagedCollector(BaseCollector):
     async def paginate(self, default_days: int) -> FetchResult:
         cursor = self.source.cursor
         since = cursor.get("since") or int(
-            (self.now() - timedelta(days=self.int_option("lookback_days", default_days, maximum=365)))
-            .timestamp()
+            (
+                self.now()
+                - timedelta(days=self.int_option("lookback_days", default_days, maximum=365))
+            ).timestamp()
         )
         window_start = cursor.get("window_start") or int((self.now() - self.overlap).timestamp())
         page = int(cursor.get("page") or 1)
@@ -160,12 +175,17 @@ class OtxCollector(_PagedCollector):
                     external_id=str(pulse["id"]),
                     raw=json_bytes(pulse),
                     content_type="json",
-                    source_url=f"https://otx.alienvault.com/pulse/{quote(str(pulse['id']), safe='')}",
+                    source_url="https://otx.alienvault.com/pulse/"
+                    + quote(str(pulse["id"]), safe=""),
                     title=pulse["name"],
                     description=description,
                     content="\n".join(
-                        [str(pulse["name"]), description,
-                         f"Author: {pulse.get('author_name', 'unknown')}", *lines]
+                        [
+                            str(pulse["name"]),
+                            description,
+                            f"Author: {pulse.get('author_name', 'unknown')}",
+                            *lines,
+                        ]
                     ),
                     published_at=pulse.get("modified") or pulse.get("created"),
                     tags=["otx", *tags],
@@ -198,9 +218,7 @@ class MispCollector(_PagedCollector):
             },
         )
         events = self.require_list(load_json(response.content), "response")
-        excluded = {
-            str(t).lower() for t in self.source.options.get("excluded_tags", ["tlp:red"])
-        }
+        excluded = {str(t).lower() for t in self.source.options.get("excluded_tags", ["tlp:red"])}
         for position, wrapper in enumerate(events):
             event = wrapper.get("Event") if isinstance(wrapper, dict) else None
             if not isinstance(event, dict) or not event.get("uuid") or not event.get("info"):
@@ -252,9 +270,7 @@ class TelegramCollector(BaseCollector):
 
     async def collect(self) -> FetchResult:
         token = self.credential("cred_telegram_bot_token", "telegram_hosts")
-        allowed = {
-            str(c).lstrip("@").lower() for c in self.source.options.get("allowed_chats", [])
-        }
+        allowed = {str(c).lstrip("@").lower() for c in self.source.options.get("allowed_chats", [])}
         if not allowed:
             raise ConfigurationError("options.allowed_chats must list the authorised channels")
         params: dict[str, Any] = {
@@ -275,9 +291,7 @@ class TelegramCollector(BaseCollector):
         for update in self.require_list(payload, "result"):
             if not isinstance(update, dict) or not isinstance(update.get("update_id"), int):
                 raise MalformedResponseError("update without update_id")
-            result.cursor["offset"] = max(
-                update["update_id"] + 1, result.cursor.get("offset") or 0
-            )
+            result.cursor["offset"] = max(update["update_id"] + 1, result.cursor.get("offset") or 0)
             post = update.get("channel_post") or update.get("edited_channel_post")
             if not isinstance(post, dict) or not isinstance(post.get("chat"), dict):
                 continue
@@ -336,7 +350,8 @@ class RansomwareLiveCollector(BaseCollector):
             identity = f"{group}|{victim}|{when}".lower()
             link = safe_http_url(entry.get("url"))
             if link and (urlsplit(link).hostname or "") not in (
-                "www.ransomware.live", "ransomware.live"
+                "www.ransomware.live",
+                "ransomware.live",
             ):
                 link = None
             description = (

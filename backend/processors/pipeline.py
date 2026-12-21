@@ -1,4 +1,5 @@
 """Raw item -> normalise -> validate -> deduplicate -> store."""
+
 from __future__ import annotations
 
 import hashlib
@@ -65,8 +66,14 @@ def process_items(
             )
             outcome = store_event(session, run_id, event, item.raw)
             setattr(stats, outcome, getattr(stats, outcome) + 1)
-        except (RecordValidationError, IntegrityError, DataError, ValueError, TypeError,
-                RecursionError) as exc:
+        except (
+            RecordValidationError,
+            IntegrityError,
+            DataError,
+            ValueError,
+            TypeError,
+            RecursionError,
+        ) as exc:
             stats.rejected += 1
             if len(stats.errors) < MAX_LOGGED_ITEM_ERRORS:
                 message = redact(f"{type(exc).__name__}: {exc}")

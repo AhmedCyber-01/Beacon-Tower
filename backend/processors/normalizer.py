@@ -1,4 +1,5 @@
 """Convert JSON, RSS/Atom, HTML and plain text into the common schema."""
+
 from __future__ import annotations
 
 import hashlib
@@ -168,7 +169,7 @@ def parse_feed(raw: bytes, feed_url: str, max_items: int = 1000) -> list[RawItem
         link = _text(entry, "link")
         if not link:  # Atom keeps the URL in an attribute
             links = _children(entry, "link")
-            preferred = [l for l in links if l.get("rel", "alternate") == "alternate"]
+            preferred = [x for x in links if x.get("rel", "alternate") == "alternate"]
             link = (preferred or links)[0].get("href", "") if links else ""
         title = _text(entry, "title")
         description = _text(entry, "description", "summary")

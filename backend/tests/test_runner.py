@@ -1,4 +1,5 @@
 """Failure handling and recovery."""
+
 from datetime import timedelta
 
 import httpx
@@ -33,8 +34,9 @@ def test_recovers_from_temporary_failure(factory, make_source, run):
     assert (row.health, row.consecutive_failures, row.last_error_message) == ("healthy", 0, None)
     assert row.last_successful_run is not None
     with factory() as session:
-        assert [r.status for r in session.scalars(
-            select(CollectionRun).order_by(CollectionRun.id))] == ["failed", "failed", "success"]
+        assert [
+            r.status for r in session.scalars(select(CollectionRun).order_by(CollectionRun.id))
+        ] == ["failed", "failed", "success"]
         assert len(list(session.scalars(select(CollectionErrorLog)))) == 2
 
 
@@ -92,8 +94,17 @@ def test_daily_quota(factory, make_source, run):
 
 def test_rate_limit_headers_are_recorded(factory, make_source, run):
     source = make_source()
-    run(source, Router({"kev": dict(body=kev("CVE-2026-0001"), headers={
-        "x-ratelimit-limit": "100", "x-ratelimit-remaining": "99"})}))
+    run(
+        source,
+        Router(
+            {
+                "kev": dict(
+                    body=kev("CVE-2026-0001"),
+                    headers={"x-ratelimit-limit": "100", "x-ratelimit-remaining": "99"},
+                )
+            }
+        ),
+    )
     row = get(factory, Source, source)
     assert (row.rate_limit_limit, row.rate_limit_remaining) == (100, 99)
 

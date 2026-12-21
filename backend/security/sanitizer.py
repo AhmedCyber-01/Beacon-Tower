@@ -3,6 +3,7 @@
 We never keep "sanitised HTML". Everything normalised is plain text, and the
 dashboard inserts it with ``textContent`` only.
 """
+
 from __future__ import annotations
 
 import re
@@ -12,9 +13,29 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 
 _DROP_TAGS = (
-    "script", "style", "noscript", "template", "iframe", "frame", "object", "embed",
-    "applet", "svg", "math", "form", "input", "button", "select", "textarea", "head",
-    "meta", "link", "base", "audio", "video", "canvas",
+    "script",
+    "style",
+    "noscript",
+    "template",
+    "iframe",
+    "frame",
+    "object",
+    "embed",
+    "applet",
+    "svg",
+    "math",
+    "form",
+    "input",
+    "button",
+    "select",
+    "textarea",
+    "head",
+    "meta",
+    "link",
+    "base",
+    "audio",
+    "video",
+    "canvas",
 )
 # Control characters, zero-width characters and bidirectional overrides.
 _UNSAFE_CHARS = re.compile(
@@ -62,7 +83,12 @@ def safe_http_url(value: object) -> str | None:
     if not isinstance(value, str):
         return None
     value = value.strip()
-    if not value or len(value) > 2048 or _UNSAFE_CHARS.search(value) or any(c.isspace() for c in value):
+    if (
+        not value
+        or len(value) > 2048
+        or _UNSAFE_CHARS.search(value)
+        or any(c.isspace() for c in value)
+    ):
         return None
     try:
         parts = urlsplit(value)

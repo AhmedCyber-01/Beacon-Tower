@@ -60,8 +60,9 @@ def test_broker_outage_does_not_mark_sources_queued(factory, make_source):
 def test_maintenance_closes_orphaned_runs(factory, make_source, settings):
     source = make_source()
     with factory() as session:
-        run = CollectionRun(source_id=source, status="running",
-                            started_at=utcnow() - timedelta(hours=2))
+        run = CollectionRun(
+            source_id=source, status="running", started_at=utcnow() - timedelta(hours=2)
+        )
         session.add(run)
         session.commit()
         run_id = run.id

@@ -1,4 +1,5 @@
 """Real Redis and a real Celery worker process."""
+
 import json
 import os
 import shutil
@@ -37,8 +38,19 @@ def redis_url(tmp_path_factory):
         pytest.skip("redis-server is not installed")
     port = free_port()
     process = subprocess.Popen(
-        [binary, "--port", str(port), "--bind", "127.0.0.1", "--save", "",
-         "--dir", str(tmp_path_factory.mktemp("redis"))], stdout=subprocess.DEVNULL)
+        [
+            binary,
+            "--port",
+            str(port),
+            "--bind",
+            "127.0.0.1",
+            "--save",
+            "",
+            "--dir",
+            str(tmp_path_factory.mktemp("redis")),
+        ],
+        stdout=subprocess.DEVNULL,
+    )
     url = f"redis://127.0.0.1:{port}/0"
     for _ in range(100):
         try:
@@ -96,26 +108,51 @@ def test_celery_worker_collects_and_retries(redis_url, tmp_path):
     init_db(engine)
     factory = make_session_factory(engine)
     with factory() as session:
-        source = Source(source_name="flaky", source_type="cisa_kev",
-                        base_url=f"http://localhost:{port}/kev.json", enabled=True,
-                        allowed_domains=["localhost"])
+        source = Source(
+            source_name="flaky",
+            source_type="cisa_kev",
+            base_url=f"http://localhost:{port}/kev.json",
+            enabled=True,
+            allowed_domains=["localhost"],
+        )
         session.add(source)
         session.commit()
         source_id = source.id
 
     env = {
-        **os.environ, "NW_DATABASE_URL": database, "NW_REDIS_URL": redis_url,
-        "NW_ALLOWED_DOMAINS": "localhost", "NW_PRIVATE_HOSTS": "localhost",
-        "NW_HTTP_HOSTS": "localhost", "NW_ALLOW_LOOPBACK": "true",
-        "NW_ALLOWED_PORTS": str(port), "NW_RETRY_BASE_SECONDS": "1", "NW_EGRESS_PROXY": "",
+        **os.environ,
+        "NW_DATABASE_URL": database,
+        "NW_REDIS_URL": redis_url,
+        "NW_ALLOWED_DOMAINS": "localhost",
+        "NW_PRIVATE_HOSTS": "localhost",
+        "NW_HTTP_HOSTS": "localhost",
+        "NW_ALLOW_LOOPBACK": "true",
+        "NW_ALLOWED_PORTS": str(port),
+        "NW_RETRY_BASE_SECONDS": "1",
+        "NW_EGRESS_PROXY": "",
         "PYTHONPATH": str(ROOT),
     }
     log = open(tmp_path / "worker.log", "w")
     worker = subprocess.Popen(
-        [sys.executable, "-m", "celery", "-A", "backend.scheduler.celery_app", "worker",
-         "-Q", "collect,maintenance", "--pool=solo", "--loglevel=info",
-         "--without-gossip", "--without-mingle"],
-        cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+        [
+            sys.executable,
+            "-m",
+            "celery",
+            "-A",
+            "backend.scheduler.celery_app",
+            "worker",
+            "-Q",
+            "collect,maintenance",
+            "--pool=solo",
+            "--loglevel=info",
+            "--without-gossip",
+            "--without-mingle",
+        ],
+        cwd=ROOT,
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
     try:
         from celery import Celery
 
@@ -125,8 +162,9 @@ def test_celery_worker_collects_and_retries(redis_url, tmp_path):
         statuses = []
         while time.time() < deadline:
             with factory() as session:
-                statuses = [r.status for r in session.query(CollectionRun).order_by(
-                    CollectionRun.id)]
+                statuses = [
+                    r.status for r in session.query(CollectionRun).order_by(CollectionRun.id)
+                ]
             if statuses and statuses[-1] == "success":
                 break
             time.sleep(0.5)

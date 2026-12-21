@@ -5,6 +5,7 @@
 It holds only an allowlist, a shared token and the Tor SOCKS address. It does
 GET requests for text pages, follows no redirects and stores nothing.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -91,8 +92,7 @@ def create_app(
     settings: Settings | None = None, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
     settings = settings or get_settings()
-    app = FastAPI(title="NIGHTWATCH onion gateway", docs_url=None, redoc_url=None,
-                  openapi_url=None)
+    app = FastAPI(title="NIGHTWATCH onion gateway", docs_url=None, redoc_url=None, openapi_url=None)
     limiter = asyncio.Semaphore(2)
 
     @app.get("/health")

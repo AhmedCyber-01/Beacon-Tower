@@ -1,4 +1,5 @@
 """Public RSS/Atom feeds and permitted public web pages."""
+
 from __future__ import annotations
 
 from urllib.parse import urlsplit, urlunsplit
@@ -76,8 +77,12 @@ class WebPageCollector(BaseCollector):
                 is_html = "html" in response.headers.get("content-type", "").lower()
                 parser = parse_html_page if is_html else parse_plain_text
                 result.items.append(parser(response.content, url, list(tags)))
-            except (PermanentHTTPError, MalformedResponseError, ResponseTooLargeError,
-                    UnsafeContentError) as exc:
+            except (
+                PermanentHTTPError,
+                MalformedResponseError,
+                ResponseTooLargeError,
+                UnsafeContentError,
+            ) as exc:
                 self.bad_item(result, url, str(exc))
             except CollectionFault as exc:
                 if not result.items:

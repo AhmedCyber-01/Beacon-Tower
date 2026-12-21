@@ -3,9 +3,21 @@ import json
 from backend.database.models import IntelligenceRecord
 from scripts.load_samples import SAMPLE_FILE, load
 
-REQUIRED = {"event_id", "source_id", "source_name", "title", "description", "content",
-            "published_at", "collected_at", "source_url", "content_hash", "content_type",
-            "tags", "extraction_status"}
+REQUIRED = {
+    "event_id",
+    "source_id",
+    "source_name",
+    "title",
+    "description",
+    "content",
+    "published_at",
+    "collected_at",
+    "source_url",
+    "content_hash",
+    "content_type",
+    "tags",
+    "extraction_status",
+}
 
 
 def test_sample_file_matches_the_schema_and_loads(factory):

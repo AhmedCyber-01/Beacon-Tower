@@ -4,6 +4,7 @@ This rates the *source* (how dependable it has been as a feed). It says nothing
 about whether any single claim is true: that is ``claim_status`` on a record,
 which only an analyst review changes.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta

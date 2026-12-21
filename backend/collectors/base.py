@@ -3,6 +3,7 @@
 A collector only *reads* from a source and returns ``RawItem`` objects. It never
 touches the database, so a failure half way through cannot corrupt stored data.
 """
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

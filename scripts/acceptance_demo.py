@@ -6,6 +6,7 @@
 Uses a temporary database. The only simulated part is the outage in step 5,
 which is injected by a transport that fails once before using the real network.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,9 +27,21 @@ from backend.services.source_service import create_source
 from scripts.live_check import KEV_MIRROR
 
 CSAF_URL = "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/changes.csv"
-REQUIRED = ("event_id", "source_id", "source_name", "title", "description", "content",
-            "published_at", "collected_at", "source_url", "content_hash", "content_type",
-            "tags", "extraction_status")
+REQUIRED = (
+    "event_id",
+    "source_id",
+    "source_name",
+    "title",
+    "description",
+    "content",
+    "published_at",
+    "collected_at",
+    "source_url",
+    "content_hash",
+    "content_type",
+    "tags",
+    "extraction_status",
+)
 
 
 class FailOnce(httpx.AsyncBaseTransport):
@@ -41,7 +54,8 @@ class FailOnce(httpx.AsyncBaseTransport):
 
             verify = ssl.create_default_context(cafile=settings.ca_bundle)
         self.real = httpx.AsyncHTTPTransport(
-            verify=verify, proxy=settings.egress_proxy or None, trust_env=False)
+            verify=verify, proxy=settings.egress_proxy or None, trust_env=False
+        )
         self.failed = False
 
     async def handle_async_request(self, request):
@@ -70,38 +84,60 @@ def main() -> int:
 
         def add(name, kind, url, **options):
             with factory() as session:
-                source = create_source(session, {
-                    "source_name": name, "source_type": kind, "base_url": url, "enabled": True,
-                    "polling_interval": 3600, "options": options}, settings)
+                source = create_source(
+                    session,
+                    {
+                        "source_name": name,
+                        "source_type": kind,
+                        "base_url": url,
+                        "enabled": True,
+                        "polling_interval": 3600,
+                        "options": options,
+                    },
+                    settings,
+                )
                 session.commit()
                 return source.id
 
         def collect(source_id, **kwargs):
-            outcome = execute_collection(source_id, session_factory=factory,
-                                         coordinator=coordinator, settings=settings, **kwargs)
+            outcome = execute_collection(
+                source_id,
+                session_factory=factory,
+                coordinator=coordinator,
+                settings=settings,
+                **kwargs,
+            )
             with factory() as session:
                 run = session.get(CollectionRun, outcome.run_id)
                 name = session.get(Source, source_id).source_name
-                print(f"  {name:28} {run.status:8} fetched={run.fetched_count:5} "
-                      f"new={run.new_count:5} duplicate={run.duplicate_count:5} "
-                      f"rejected={run.rejected_count} {outcome.detail}")
+                print(
+                    f"  {name:28} {run.status:8} fetched={run.fetched_count:5} "
+                    f"new={run.new_count:5} duplicate={run.duplicate_count:5} "
+                    f"rejected={run.rejected_count} {outcome.detail}"
+                )
             return outcome
 
         print("\n1. Three public integrations")
         kev = add("CISA KEV", "cisa_kev", args.kev_url)
-        ids = [kev,
-               add("CISA CSAF advisories", "cisa_csaf", CSAF_URL, initial_limit=5),
-               add("RSS feed", "rss", args.rss_url)]
+        ids = [
+            kev,
+            add("CISA CSAF advisories", "cisa_csaf", CSAF_URL, initial_limit=5),
+            add("RSS feed", "rss", args.rss_url),
+        ]
         outcomes = [collect(i) for i in ids]
-        checks.append(("three integrations collected data",
-                       all(o.status == "success" for o in outcomes)))
+        checks.append(
+            ("three integrations collected data", all(o.status == "success" for o in outcomes))
+        )
 
         print("\n2. Normalised record (one per source)")
         with factory() as session:
             complete = True
             for source_id in ids:
-                record = session.scalar(select(IntelligenceRecord).where(
-                    IntelligenceRecord.source_id == source_id).limit(1))
+                record = session.scalar(
+                    select(IntelligenceRecord)
+                    .where(IntelligenceRecord.source_id == source_id)
+                    .limit(1)
+                )
                 if record is None:
                     complete = False
                     continue
@@ -116,9 +152,14 @@ def main() -> int:
         collect(copy)
         with factory() as session:
             totals = dashboard_summary(session)["totals"]
-            duplicate = session.scalar(select(IntelligenceRecord).where(
-                IntelligenceRecord.source_id == copy,
-                IntelligenceRecord.duplicate_of.is_not(None)).limit(1))
+            duplicate = session.scalar(
+                select(IntelligenceRecord)
+                .where(
+                    IntelligenceRecord.source_id == copy,
+                    IntelligenceRecord.duplicate_of.is_not(None),
+                )
+                .limit(1)
+            )
         checks.append(("duplicates detected", duplicate is not None))
 
         print("\n4. Source attribution for one finding")
@@ -127,16 +168,21 @@ def main() -> int:
                 original = session.get(IntelligenceRecord, duplicate.duplicate_of)
                 for record in (original, duplicate):
                     print(f"  {record.source_name:24} {record.source_url}")
-            checks.append(("both sources attributed",
-                           original.source_name != duplicate.source_name))
+            checks.append(
+                ("both sources attributed", original.source_name != duplicate.source_name)
+            )
 
         print("\n5. Recoverable failure (simulated outage, then retry)")
         flaky = add("CSAF behind an outage", "cisa_csaf", CSAF_URL, initial_limit=2)
         transport = FailOnce(settings)
         first = collect(flaky, transport=transport)
         second = collect(flaky, transport=transport, attempt=1, trigger="retry")
-        checks.append(("failure recorded as retryable, retry succeeded",
-                       first.status == "failed" and first.retryable and second.status == "success"))
+        checks.append(
+            (
+                "failure recorded as retryable, retry succeeded",
+                first.status == "failed" and first.retryable and second.status == "success",
+            )
+        )
 
         print("\n6. Dashboard statistics from the database")
         with factory() as session:

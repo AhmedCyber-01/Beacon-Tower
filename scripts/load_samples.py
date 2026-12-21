@@ -5,6 +5,7 @@
 Creates disabled sources named "SYNTHETIC ..." so sample data is easy to tell
 apart from real intelligence. Safe to run more than once.
 """
+
 from __future__ import annotations
 
 import json
@@ -14,7 +15,13 @@ from sqlalchemy import select
 
 from backend.database.db import get_session_factory, init_db
 from backend.database.models import CollectionRun, Source
-from backend.processors.normalizer import RawItem, json_bytes, parse_feed, parse_html_page, parse_plain_text
+from backend.processors.normalizer import (
+    RawItem,
+    json_bytes,
+    parse_feed,
+    parse_html_page,
+    parse_plain_text,
+)
 from backend.processors.pipeline import process_items
 from backend.utils import utcnow
 
@@ -31,9 +38,15 @@ def to_item(entry: dict) -> RawItem:
         return parse_plain_text(entry["payload"].encode(), url, entry.get("tags"))
     data = entry["payload"]
     return RawItem(
-        external_id=data["id"], raw=json_bytes(data), content_type="json", source_url=url,
-        title=data["title"], description=data["summary"], content=data["details"],
-        published_at=data["published"], tags=data["tags"],
+        external_id=data["id"],
+        raw=json_bytes(data),
+        content_type="json",
+        source_url=url,
+        title=data["title"],
+        description=data["summary"],
+        content=data["details"],
+        published_at=data["published"],
+        tags=data["tags"],
     )
 
 
@@ -43,13 +56,13 @@ def load(factory, path: Path = SAMPLE_FILE) -> dict:
     for definition in document["sources"]:
         with factory() as session:
             source = session.scalar(
-                select(Source).where(Source.source_name == definition["source_name"]))
+                select(Source).where(Source.source_name == definition["source_name"])
+            )
             if source is None:
                 source = Source(**definition, enabled=False)
                 session.add(source)
                 session.flush()
-            entries = [e for e in document["raw_inputs"]
-                       if e["source_name"] == source.source_name]
+            entries = [e for e in document["raw_inputs"] if e["source_name"] == source.source_name]
             run = CollectionRun(source_id=source.id, status="running", trigger="sample")
             session.add(run)
             session.flush()

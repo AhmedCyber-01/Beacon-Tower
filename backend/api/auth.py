@@ -1,4 +1,5 @@
 """API key authentication with two roles. Unset keys deny access."""
+
 from __future__ import annotations
 
 import secrets

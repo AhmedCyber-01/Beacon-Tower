@@ -1,4 +1,5 @@
 """Typed collection failures. ``retryable`` drives the Celery retry decision."""
+
 from __future__ import annotations
 
 

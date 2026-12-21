@@ -1,4 +1,5 @@
 """Celery tasks: dispatching, collection with retries, and housekeeping."""
+
 from __future__ import annotations
 
 import logging
@@ -41,7 +42,8 @@ def retry_delay(
         return None
     if outcome.retry_after and outcome.retry_after > settings.retry_max_seconds:
         return None
-    jitter = random.random() if jitter is None else jitter
+    if jitter is None:
+        jitter = random.random()  # noqa: S311  (spreads retries out, not a security use)
     backoff = settings.retry_base_seconds * (2**retries_done) * (1 + 0.25 * jitter)
     floor = (outcome.retry_after or 0) + 1
     return int(min(settings.retry_max_seconds, max(backoff, floor)))
@@ -50,7 +52,8 @@ def retry_delay(
 def enqueue_collection(source_id: int, source_type: str, trigger: str) -> str:
     kind = SOURCE_TYPES.get(source_type)
     result = collect_source.apply_async(
-        args=[source_id], kwargs={"trigger": trigger},
+        args=[source_id],
+        kwargs={"trigger": trigger},
         queue=kind.queue if kind else "collect",
     )
     return result.id
@@ -70,14 +73,19 @@ def collect_source(self, source_id: int, trigger: str = "schedule") -> dict:
             attempt=self.request.retries,
         )
     except (OperationalError, RedisError) as exc:  # database or Redis briefly away
-        outcome = RunOutcome("failed", retryable=True,
-                             detail=f"infrastructure unavailable ({type(exc).__name__})")
+        outcome = RunOutcome(
+            "failed", retryable=True, detail=f"infrastructure unavailable ({type(exc).__name__})"
+        )
     delay = retry_delay(outcome, self.request.retries, settings)
     if delay is not None:
         log.warning("source %s failed temporarily; retrying in %ss", source_id, delay)
         raise self.retry(countdown=delay)
-    return {"source_id": source_id, "status": outcome.status, "run_id": outcome.run_id,
-            "detail": outcome.detail}
+    return {
+        "source_id": source_id,
+        "status": outcome.status,
+        "run_id": outcome.run_id,
+        "detail": outcome.detail,
+    }
 
 
 def find_due_sources(session: Session, now: datetime) -> list[Source]:
@@ -131,8 +139,11 @@ def run_maintenance(
             run.error_message = "run never finished; the worker probably stopped"
             session.add(
                 CollectionErrorLog(
-                    source_id=run.source_id, run_id=run.id, error_type="worker_lost",
-                    message=run.error_message, retryable=True,
+                    source_id=run.source_id,
+                    run_id=run.id,
+                    error_type="worker_lost",
+                    message=run.error_message,
+                    retryable=True,
                 )
             )
         session.flush()

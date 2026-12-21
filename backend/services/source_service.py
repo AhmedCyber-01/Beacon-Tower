@@ -1,4 +1,5 @@
 """Create, update and seed source configuration records."""
+
 from __future__ import annotations
 
 import json
@@ -43,9 +44,11 @@ def validate_source(data: dict, settings: Settings) -> dict:
     enabled = bool(data.get("enabled"))
     if enabled and kind.requires_terms_review and options.get("terms_reviewed") is not True:
         raise SourceConfigError("set options.terms_reviewed=true after reviewing the site's terms")
-    if enabled and kind.requires_authorization and not str(
-        options.get("authorization_ref", "")
-    ).strip():
+    if (
+        enabled
+        and kind.requires_authorization
+        and not str(options.get("authorization_ref", "")).strip()
+    ):
         raise SourceConfigError(
             "options.authorization_ref must record who authorised this collection"
         )
@@ -68,11 +71,14 @@ def validate_source(data: dict, settings: Settings) -> dict:
             outside = set(domains) - settings.allowed_domain_set
             if outside:
                 raise SourceConfigError(
-                    f"domain(s) not in NW_ALLOWED_DOMAINS/NW_MISP_HOSTS: {', '.join(sorted(outside))}"
+                    "domain(s) not in NW_ALLOWED_DOMAINS/NW_MISP_HOSTS: "
+                    + ", ".join(sorted(outside))
                 )
             policy = UrlPolicy(
-                frozenset(domains), settings.allowed_port_set,
-                csv_set(settings.private_hosts), csv_set(settings.http_hosts),
+                frozenset(domains),
+                settings.allowed_port_set,
+                csv_set(settings.private_hosts),
+                csv_set(settings.http_hosts),
                 settings.allow_loopback,
             )
             for url in all_urls:
@@ -129,8 +135,15 @@ def update_source(session: Session, source: Source, changes: dict, settings: Set
     current = {
         name: getattr(source, name)
         for name in (
-            "source_name", "source_type", "base_url", "enabled", "polling_interval",
-            "base_reliability", "allowed_domains", "options", "daily_quota",
+            "source_name",
+            "source_type",
+            "base_url",
+            "enabled",
+            "polling_interval",
+            "base_reliability",
+            "allowed_domains",
+            "options",
+            "daily_quota",
         )
     }
     if "base_url" in changes and "allowed_domains" not in changes:
