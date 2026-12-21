@@ -50,7 +50,6 @@ class RedisCoordinator:
         remaining = self.client.pttl(key)
         return max(remaining, 10) / 1000
 
-
     def set_cooldown(self, name: str, seconds: float) -> None:
         """Pause a provider for a while, for example after HTTP 429 with Retry-After."""
         self.client.set(f"{self.prefix}:cooldown:{name}", "1", px=max(1, int(seconds * 1000)))

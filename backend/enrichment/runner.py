@@ -1,4 +1,5 @@
 """Run enrichment for observables that need it, politely and one provider at a time."""
+
 from __future__ import annotations
 
 import asyncio
@@ -14,6 +15,7 @@ from backend.config import Settings
 from backend.database.models import Enrichment, Observable
 from backend.enrichment.providers import PROVIDERS, Context, Provider, RdapAgeProvider
 from backend.errors import CollectionFault, PermanentHTTPError, RateLimitedError
+from backend.scheduler.locks import Coordinator
 from backend.security.http_client import SafeHttpClient
 from backend.security.sanitizer import redact
 from backend.security.url_guard import Resolver, UrlPolicy, system_resolver
@@ -35,7 +37,9 @@ class EnrichmentStats:
 
 
 def _policy(provider: Provider, settings: Settings) -> UrlPolicy:
-    hosts = provider.hosts_for(settings) if isinstance(provider, RdapAgeProvider) else provider.hosts
+    hosts = (
+        provider.hosts_for(settings) if isinstance(provider, RdapAgeProvider) else provider.hosts
+    )
     return UrlPolicy(
         allowed_hosts=frozenset(hosts),
         allowed_ports=settings.allowed_port_set,
@@ -60,8 +64,13 @@ def _pending(session: Session, provider: Provider, limit: int) -> list[Observabl
 
 
 def _store(
-    session: Session, provider: Provider, observable: Observable, status: str, data: dict,
-    error: str | None = None, ttl: timedelta | None = None,
+    session: Session,
+    provider: Provider,
+    observable: Observable,
+    status: str,
+    data: dict,
+    error: str | None = None,
+    ttl: timedelta | None = None,
 ) -> None:
     now = utcnow()
     row = session.scalar(
@@ -83,14 +92,24 @@ def _error_backoff(previous: Enrichment | None) -> tuple[int, timedelta]:
 
 
 async def _run_provider(
-    session: Session, provider: Provider, settings: Settings, coordinator, observables,
-    transport, resolver: Resolver, stats: EnrichmentStats,
+    session: Session,
+    provider: Provider,
+    settings: Settings,
+    coordinator: Coordinator,
+    observables: list[Observable],
+    transport: httpx.AsyncBaseTransport | None,
+    resolver: Resolver,
+    stats: EnrichmentStats,
 ) -> None:
     client = None
     if provider.needs_network:
         client = SafeHttpClient(
-            settings, _policy(provider, settings), transport=transport, resolver=resolver,
-            coordinator=coordinator, rate_key=f"enrich:{provider.name}",
+            settings,
+            _policy(provider, settings),
+            transport=transport,
+            resolver=resolver,
+            coordinator=coordinator,
+            rate_key=f"enrich:{provider.name}",
             min_interval=provider.min_interval(settings),
         )
     ctx = Context(settings, session, client)
@@ -103,7 +122,9 @@ async def _run_provider(
         )
         stats.looked_up += 1
         try:
-            result = await provider.lookup(ctx, observable.obs_type, observable.value, observable.id)
+            result = await provider.lookup(
+                ctx, observable.obs_type, observable.value, observable.id
+            )
         except RateLimitedError as exc:
             pause = min(MAX_COOLDOWN_SECONDS, max(60.0, exc.retry_after or 60.0))
             coordinator.set_cooldown(f"enrich:{provider.name}", pause)
@@ -136,7 +157,7 @@ async def _run_provider(
 def enrich_pending(
     session_factory: sessionmaker[Session],
     settings: Settings,
-    coordinator,
+    coordinator: Coordinator,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
     resolver: Resolver = system_resolver,
@@ -157,8 +178,14 @@ def enrich_pending(
             if observables:
                 asyncio.run(
                     _run_provider(
-                        session, provider, settings, coordinator, observables, transport,
-                        resolver, stats,
+                        session,
+                        provider,
+                        settings,
+                        coordinator,
+                        observables,
+                        transport,
+                        resolver,
+                        stats,
                     )
                 )
             session.commit()

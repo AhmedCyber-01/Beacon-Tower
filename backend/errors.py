@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 
 class CollectionFault(Exception):
     error_type = "collection_error"
@@ -51,7 +53,7 @@ class UnsafeContentError(CollectionFault):
 class PermanentHTTPError(CollectionFault):
     error_type = "http_error"
 
-    def __init__(self, message: str, *, status: int | None = None, **kwargs):
+    def __init__(self, message: str, *, status: int | None = None, **kwargs: Any):
         super().__init__(message, **kwargs)
         self.status = status
 

@@ -4,21 +4,22 @@ A provider turns one observable into a small, validated dict. Responses come fro
 third parties, so nothing is copied through blindly: each provider picks the fields it
 wants, coerces numbers and cleans text.
 """
+
 from __future__ import annotations
 
 import base64
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from typing import Any, ClassVar
+from datetime import UTC, datetime, timedelta
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.config import Settings
-from backend.database.models import Observable, ObservableSighting, Source
-from backend.errors import MalformedResponseError, PermanentHTTPError
+from backend.database.models import ObservableSighting, Source
+from backend.errors import ConfigurationError, MalformedResponseError, PermanentHTTPError
 from backend.processors.ioc_extractor import IocType
 from backend.security.http_client import SafeHttpClient
 from backend.security.sanitizer import clean_text
@@ -40,6 +41,11 @@ class Context:
     settings: Settings
     session: Session
     client: SafeHttpClient | None
+
+    def http(self) -> SafeHttpClient:
+        if self.client is None:
+            raise ConfigurationError("this provider needs a network client")
+        return self.client
 
 
 def text(value: Any, limit: int = 300) -> str:
@@ -82,7 +88,9 @@ class Provider:
             return "external lookups are off (set NW_ENRICH_EXTERNAL=true)"
         return None
 
-    async def lookup(self, ctx: Context, kind: str, value: str, observable_id: int) -> ProviderResult:
+    async def lookup(
+        self, ctx: Context, kind: str, value: str, observable_id: int
+    ) -> ProviderResult:
         raise NotImplementedError
 
 
@@ -117,10 +125,8 @@ class EpssProvider(Provider):
     ttl = timedelta(days=1)
 
     async def lookup(self, ctx, kind, value, observable_id):
-        assert ctx.client is not None
-        response = await ctx.client.get(
-            "https://api.first.org/data/v1/epss", params={"cve": value}
-        )
+        client = ctx.http()
+        response = await client.get("https://api.first.org/data/v1/epss", params={"cve": value})
         rows = (parse_json(response.content) or {}).get("data") or []
         if not rows or not isinstance(rows[0], dict):
             return ProviderResult("not_found")
@@ -146,9 +152,9 @@ class NvdProvider(Provider):
         return 0.7 if settings.cred_nvd_api_key.get_secret_value() else 6.5
 
     async def lookup(self, ctx, kind, value, observable_id):
-        assert ctx.client is not None
+        client = ctx.http()
         key = ctx.settings.cred_nvd_api_key.get_secret_value()
-        response = await ctx.client.get(
+        response = await client.get(
             "https://services.nvd.nist.gov/rest/json/cves/2.0",
             params={"cveId": value},
             secret_headers={"apiKey": key} if key else None,
@@ -159,7 +165,11 @@ class NvdProvider(Provider):
         cve = items[0].get("cve") or {}
         data: dict[str, Any] = {"published": text(cve.get("published"), 40)}
         metrics = cve.get("metrics") or {}
-        for label, name in (("cvssMetricV40", "4.0"), ("cvssMetricV31", "3.1"), ("cvssMetricV30", "3.0")):
+        for label, name in (
+            ("cvssMetricV40", "4.0"),
+            ("cvssMetricV31", "3.1"),
+            ("cvssMetricV30", "3.0"),
+        ):
             entries = metrics.get(label) or []
             if entries and isinstance(entries[0], dict):
                 cvss = entries[0].get("cvssData") or {}
@@ -170,7 +180,11 @@ class NvdProvider(Provider):
                     cvss_vector=text(cvss.get("vectorString"), 120),
                 )
                 break
-        english = [d for d in cve.get("descriptions") or [] if isinstance(d, dict) and d.get("lang") == "en"]
+        english = [
+            d
+            for d in cve.get("descriptions") or []
+            if isinstance(d, dict) and d.get("lang") == "en"
+        ]
         if english:
             data["description"] = text(english[0].get("value"), 500)
         return ProviderResult("ok", data)
@@ -187,13 +201,14 @@ class AbuseIpdbProvider(Provider):
 
     def availability(self, settings):
         return super().availability(settings) or (
-            None if settings.cred_abuseipdb_api_key.get_secret_value()
+            None
+            if settings.cred_abuseipdb_api_key.get_secret_value()
             else "no API key (set NW_CRED_ABUSEIPDB_API_KEY)"
         )
 
     async def lookup(self, ctx, kind, value, observable_id):
-        assert ctx.client is not None
-        response = await ctx.client.get(
+        client = ctx.http()
+        response = await client.get(
             "https://api.abuseipdb.com/api/v2/check",
             params={"ipAddress": value, "maxAgeInDays": 90},
             secret_headers={"Key": ctx.settings.cred_abuseipdb_api_key.get_secret_value()},
@@ -226,7 +241,8 @@ class VirusTotalProvider(Provider):
 
     def availability(self, settings):
         return super().availability(settings) or (
-            None if settings.cred_virustotal_api_key.get_secret_value()
+            None
+            if settings.cred_virustotal_api_key.get_secret_value()
             else "no API key (set NW_CRED_VIRUSTOTAL_API_KEY)"
         )
 
@@ -241,11 +257,13 @@ class VirusTotalProvider(Provider):
         return f"files/{value}"
 
     async def lookup(self, ctx, kind, value, observable_id):
-        assert ctx.client is not None
+        client = ctx.http()
         try:
-            response = await ctx.client.get(
+            response = await client.get(
                 f"https://www.virustotal.com/api/v3/{self.path(kind, value)}",
-                secret_headers={"x-apikey": ctx.settings.cred_virustotal_api_key.get_secret_value()},
+                secret_headers={
+                    "x-apikey": ctx.settings.cred_virustotal_api_key.get_secret_value()
+                },
             )
         except PermanentHTTPError as exc:
             if exc.status == 404:
@@ -277,13 +295,15 @@ class RdapAgeProvider(Provider):
     BASE_HOSTS = ("rdap.org", "rdap.verisign.com", "rdap.publicinterestregistry.org")
 
     def hosts_for(self, settings: Settings) -> tuple[str, ...]:
-        extra = tuple(h.strip().lower() for h in settings.enrich_extra_hosts.split(",") if h.strip())
+        extra = tuple(
+            h.strip().lower() for h in settings.enrich_extra_hosts.split(",") if h.strip()
+        )
         return self.BASE_HOSTS + extra
 
     async def lookup(self, ctx, kind, value, observable_id):
-        assert ctx.client is not None
+        client = ctx.http()
         try:
-            response = await ctx.client.get(
+            response = await client.get(
                 f"https://rdap.org/domain/{quote(value, safe='')}", accept=RDAP_JSON
             )
         except PermanentHTTPError as exc:
@@ -332,22 +352,27 @@ class GeoIpProvider(Provider):
         data: dict[str, Any] = {}
         if ctx.settings.geoip_city_db:
             with maxminddb.open_database(ctx.settings.geoip_city_db) as reader:
-                record = reader.get(value) or {}
+                record = cast(dict[str, Any], reader.get(value) or {})
             country = record.get("country") or {}
             data["country_code"] = text(country.get("iso_code"), 2)
             data["country"] = text((country.get("names") or {}).get("en"), 80)
             data["city"] = text(((record.get("city") or {}).get("names") or {}).get("en"), 80)
         if ctx.settings.geoip_asn_db:
             with maxminddb.open_database(ctx.settings.geoip_asn_db) as reader:
-                record = reader.get(value) or {}
+                record = cast(dict[str, Any], reader.get(value) or {})
             data["asn"] = integer(record.get("autonomous_system_number"))
             data["as_org"] = text(record.get("autonomous_system_organization"), 120)
         return ProviderResult("ok" if any(v for v in data.values()) else "not_found", data)
 
 
 PROVIDERS: tuple[Provider, ...] = (
-    KevProvider(), GeoIpProvider(), EpssProvider(), NvdProvider(),
-    AbuseIpdbProvider(), VirusTotalProvider(), RdapAgeProvider(),
+    KevProvider(),
+    GeoIpProvider(),
+    EpssProvider(),
+    NvdProvider(),
+    AbuseIpdbProvider(),
+    VirusTotalProvider(),
+    RdapAgeProvider(),
 )
 
 
@@ -369,4 +394,4 @@ def provider_report(settings: Settings) -> list[dict[str, Any]]:
 
 
 def expiry(provider: Provider, now: datetime | None = None) -> datetime:
-    return (now or datetime.now(timezone.utc)) + provider.ttl
+    return (now or datetime.now(UTC)) + provider.ttl
