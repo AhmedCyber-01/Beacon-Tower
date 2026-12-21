@@ -51,6 +51,10 @@ class UnsafeContentError(CollectionFault):
 class PermanentHTTPError(CollectionFault):
     error_type = "http_error"
 
+    def __init__(self, message: str, *, status: int | None = None, **kwargs):
+        super().__init__(message, **kwargs)
+        self.status = status
+
 
 class ConfigurationError(CollectionFault):
     error_type = "configuration_error"

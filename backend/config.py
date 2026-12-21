@@ -58,6 +58,21 @@ class Settings(BaseSettings):
     cred_misp_api_key: SecretStr = SecretStr("")
     cred_telegram_bot_token: SecretStr = SecretStr("")
 
+    cred_virustotal_api_key: SecretStr = SecretStr("")
+    cred_abuseipdb_api_key: SecretStr = SecretStr("")
+    cred_nvd_api_key: SecretStr = SecretStr("")  # optional: only raises the NVD rate limit
+
+    # Module 2: enrichment. Looking up an indicator tells the provider what we are
+    # investigating, so every lookup that leaves this machine is off until switched on.
+    enrich_external: bool = False
+    enrich_extra_hosts: str = ""  # extra RDAP hosts, comma separated
+    geoip_city_db: str = ""  # path to a GeoLite2-City .mmdb file
+    geoip_asn_db: str = ""  # path to a GeoLite2-ASN .mmdb file
+    top_sites_file: str = ""
+    sinkholes_file: str = ""
+    extract_batch_size: int = 200
+    enrich_batch_size: int = 25
+
     # Limits
     connect_timeout: float = 10.0
     read_timeout: float = 20.0
@@ -101,6 +116,9 @@ class Settings(BaseSettings):
             self.cred_urlhaus_auth_key,
             self.cred_misp_api_key,
             self.cred_telegram_bot_token,
+            self.cred_virustotal_api_key,
+            self.cred_abuseipdb_api_key,
+            self.cred_nvd_api_key,
             self.onion_gateway_token,
         )
         return [s.get_secret_value() for s in secrets if s.get_secret_value()]

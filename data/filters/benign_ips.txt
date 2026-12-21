@@ -1,0 +1,14 @@
+# Public services that show up in reports as examples or lookups but are not malicious.
+# One IP address or CIDR range per line.
+1.1.1.1
+1.0.0.1
+8.8.8.8
+8.8.4.4
+9.9.9.9
+149.112.112.112
+208.67.222.222
+208.67.220.220
+2606:4700:4700::1111
+2606:4700:4700::1001
+2001:4860:4860::8888
+2001:4860:4860::8844

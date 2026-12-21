@@ -1,0 +1,209 @@
+{
+  "_note": "Names matched exactly (case-sensitive, whole word) in collected text. Short, common-word names are left out on purpose because they cause false hits. Add your own entries here.",
+  "malware": [
+    {
+      "name": "Emotet",
+      "aliases": []
+    },
+    {
+      "name": "TrickBot",
+      "aliases": [
+        "Trickbot"
+      ]
+    },
+    {
+      "name": "QakBot",
+      "aliases": [
+        "Qakbot",
+        "QBot",
+        "Qbot"
+      ]
+    },
+    {
+      "name": "IcedID",
+      "aliases": []
+    },
+    {
+      "name": "Dridex",
+      "aliases": []
+    },
+    {
+      "name": "Cobalt Strike",
+      "aliases": []
+    },
+    {
+      "name": "Mimikatz",
+      "aliases": []
+    },
+    {
+      "name": "Agent Tesla",
+      "aliases": [
+        "AgentTesla"
+      ]
+    },
+    {
+      "name": "AsyncRAT",
+      "aliases": []
+    },
+    {
+      "name": "Remcos",
+      "aliases": []
+    },
+    {
+      "name": "njRAT",
+      "aliases": []
+    },
+    {
+      "name": "RedLine Stealer",
+      "aliases": []
+    },
+    {
+      "name": "Lumma Stealer",
+      "aliases": [
+        "LummaC2"
+      ]
+    },
+    {
+      "name": "FormBook",
+      "aliases": [
+        "Formbook"
+      ]
+    },
+    {
+      "name": "Mirai",
+      "aliases": []
+    },
+    {
+      "name": "WannaCry",
+      "aliases": [
+        "WannaCrypt"
+      ]
+    },
+    {
+      "name": "NotPetya",
+      "aliases": []
+    },
+    {
+      "name": "LockBit",
+      "aliases": []
+    },
+    {
+      "name": "BlackCat",
+      "aliases": [
+        "ALPHV"
+      ]
+    },
+    {
+      "name": "REvil",
+      "aliases": [
+        "Sodinokibi"
+      ]
+    },
+    {
+      "name": "Ryuk",
+      "aliases": []
+    },
+    {
+      "name": "Clop",
+      "aliases": [
+        "Cl0p"
+      ]
+    },
+    {
+      "name": "PlugX",
+      "aliases": []
+    }
+  ],
+  "threat-actor": [
+    {
+      "name": "APT28",
+      "aliases": [
+        "Fancy Bear",
+        "Sofacy",
+        "Forest Blizzard"
+      ]
+    },
+    {
+      "name": "APT29",
+      "aliases": [
+        "Cozy Bear",
+        "Midnight Blizzard",
+        "Nobelium"
+      ]
+    },
+    {
+      "name": "APT41",
+      "aliases": [
+        "Winnti",
+        "Double Dragon"
+      ]
+    },
+    {
+      "name": "APT1",
+      "aliases": [
+        "Comment Crew"
+      ]
+    },
+    {
+      "name": "Lazarus Group",
+      "aliases": [
+        "Hidden Cobra"
+      ]
+    },
+    {
+      "name": "Sandworm",
+      "aliases": [
+        "Seashell Blizzard"
+      ]
+    },
+    {
+      "name": "Turla",
+      "aliases": [
+        "Venomous Bear"
+      ]
+    },
+    {
+      "name": "Kimsuky",
+      "aliases": []
+    },
+    {
+      "name": "FIN7",
+      "aliases": [
+        "Carbanak"
+      ]
+    },
+    {
+      "name": "Scattered Spider",
+      "aliases": [
+        "UNC3944",
+        "Octo Tempest"
+      ]
+    },
+    {
+      "name": "Volt Typhoon",
+      "aliases": []
+    },
+    {
+      "name": "Salt Typhoon",
+      "aliases": []
+    },
+    {
+      "name": "MuddyWater",
+      "aliases": [
+        "Mango Sandstorm"
+      ]
+    },
+    {
+      "name": "OilRig",
+      "aliases": [
+        "APT34"
+      ]
+    },
+    {
+      "name": "Charming Kitten",
+      "aliases": [
+        "APT35"
+      ]
+    }
+  ]
+}

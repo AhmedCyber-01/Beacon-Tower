@@ -1,6 +1,6 @@
 """Celery application. Redis is both broker and result backend.
 
-Workers:  celery -A backend.scheduler.celery_app worker -Q collect,maintenance
+Workers:  celery -A backend.scheduler.celery_app worker -Q collect,maintenance,process,enrich
 Onion:    celery -A backend.scheduler.celery_app worker -Q onion
 Beat:     celery -A backend.scheduler.celery_app beat
 """
@@ -18,7 +18,7 @@ celery_app = Celery(
     "nightwatch",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["backend.scheduler.jobs"],
+    include=["backend.scheduler.jobs", "backend.scheduler.pipeline_jobs"],
 )
 celery_app.conf.update(
     task_serializer="json",
@@ -34,6 +34,8 @@ celery_app.conf.update(
     task_routes={
         "nightwatch.dispatch_due_sources": {"queue": "maintenance"},
         "nightwatch.maintenance": {"queue": "maintenance"},
+        "nightwatch.extract_pending": {"queue": "process"},
+        "nightwatch.enrich_pending": {"queue": "enrich"},
     },
     result_expires=86400,
     # Must exceed the longest retry countdown or Redis re-delivers the task early.
@@ -47,6 +49,12 @@ celery_app.conf.update(
             "options": {"expires": settings.scheduler_tick_seconds},
         },
         "maintenance": {"task": "nightwatch.maintenance", "schedule": 900.0},
+        "extract-pending": {
+            "task": "nightwatch.extract_pending", "schedule": 60.0, "options": {"expires": 60},
+        },
+        "enrich-pending": {
+            "task": "nightwatch.enrich_pending", "schedule": 120.0, "options": {"expires": 120},
+        },
     },
 )
 

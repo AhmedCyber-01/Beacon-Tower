@@ -48,6 +48,7 @@ class SourceOut(BaseModel):
     last_successful_run: datetime | None
     reliability_rating: float
     base_reliability: float
+    is_demo: bool
     allowed_domains: list[str]
     options: dict
     daily_quota: int | None
@@ -76,6 +77,7 @@ class RecordSummary(BaseModel):
     extraction_status: str
     duplicate_of: str | None
     claim_status: str
+    is_demo: bool = False  # True means DEMO DATA
 
 
 class RecordDetail(RecordSummary):

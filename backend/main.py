@@ -16,6 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from backend.api.dashboard_api import router as dashboard_router
+from backend.api.pipeline_routes import router as pipeline_router
 from backend.api.routes import router
 from backend.config import Settings, get_settings
 from backend.database.db import init_db, make_engine, make_session_factory
@@ -106,5 +107,6 @@ def create_app(
 
     app.mount("/static", StaticFiles(directory=DASHBOARD_DIR), name="static")
     app.include_router(router)
+    app.include_router(pipeline_router)
     app.include_router(dashboard_router)
     return app

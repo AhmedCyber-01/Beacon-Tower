@@ -393,7 +393,7 @@ class SafeHttpClient:
         if status in (408, 425) or status >= 500:
             raise TemporaryError(f"HTTP {status} from source", retry_after=retry_after)
         if status != 200:
-            raise PermanentHTTPError(f"unexpected HTTP status {status}")
+            raise PermanentHTTPError(f"unexpected HTTP status {status}", status=status)
 
         if detect_challenge(headers, response.content) and "text/html" in headers.get(
             "content-type", ""

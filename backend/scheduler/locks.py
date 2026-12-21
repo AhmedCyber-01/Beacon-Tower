@@ -21,6 +21,9 @@ class Coordinator(Protocol):
     def reserve_slot(self, name: str, interval: float) -> float:
         """Reserve a request slot. Return 0 on success, else seconds to wait."""
 
+    def set_cooldown(self, name: str, seconds: float) -> None: ...
+    def cooldown_remaining(self, name: str) -> float: ...
+
 
 class RedisCoordinator:
     def __init__(self, client: redis.Redis, prefix: str = "nightwatch"):
@@ -48,6 +51,15 @@ class RedisCoordinator:
         return max(remaining, 10) / 1000
 
 
+    def set_cooldown(self, name: str, seconds: float) -> None:
+        """Pause a provider for a while, for example after HTTP 429 with Retry-After."""
+        self.client.set(f"{self.prefix}:cooldown:{name}", "1", px=max(1, int(seconds * 1000)))
+
+    def cooldown_remaining(self, name: str) -> float:
+        remaining = self.client.pttl(f"{self.prefix}:cooldown:{name}")
+        return max(remaining, 0) / 1000
+
+
 class MemoryCoordinator:
     """Single-process stand-in used by tests and the local CLI."""
 
@@ -55,6 +67,7 @@ class MemoryCoordinator:
         self._guard = threading.Lock()
         self._locks: dict[str, tuple[str, float]] = {}
         self._slots: dict[str, float] = {}
+        self._cooldowns: dict[str, float] = {}
 
     def acquire_lock(self, name: str, ttl: int) -> str | None:
         with self._guard:
@@ -78,3 +91,11 @@ class MemoryCoordinator:
                 return free_at - now
             self._slots[name] = now + interval
             return 0.0
+
+    def set_cooldown(self, name: str, seconds: float) -> None:
+        with self._guard:
+            self._cooldowns[name] = time.monotonic() + seconds
+
+    def cooldown_remaining(self, name: str) -> float:
+        with self._guard:
+            return max(0.0, self._cooldowns.get(name, 0.0) - time.monotonic())

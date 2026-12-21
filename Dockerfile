@@ -7,10 +7,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY requirements.txt constraints.txt ./
+RUN pip install -r requirements.txt -c constraints.txt
 
 COPY backend ./backend
+COPY alembic ./alembic
+COPY alembic.ini ./alembic.ini
 COPY data ./data
 COPY scripts ./scripts
 

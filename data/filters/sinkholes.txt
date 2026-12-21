@@ -1,0 +1,7 @@
+# Known sinkhole domains and IP addresses. Researchers take over botnet infrastructure and
+# point it here, so these show up in reports but are not attacker-owned.
+# One domain, IP address or CIDR range per line. Domains match their subdomains too.
+#
+# I have not bundled a list because I could not verify one offline, and a wrong entry
+# would silently hide real indicators. To add some, put lines here or set
+# NW_SINKHOLES_FILE to a list from a source I trust.

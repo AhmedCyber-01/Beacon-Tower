@@ -63,6 +63,8 @@ class Source(Base):
     authentication_method: Mapped[str] = mapped_column(String(40), default="none", nullable=False)
     last_successful_run: Mapped[datetime | None] = mapped_column(UTCDateTime)
     reliability_rating: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
+    # Sample data only. Anything derived from a demo source is labelled DEMO DATA.
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     base_reliability: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
     allowed_domains: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
@@ -189,6 +191,16 @@ class IntelligenceRecord(Base):
     last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     # Truth of this individual claim. Only an analyst changes it; source rating never does.
     claim_status: Mapped[str] = mapped_column(String(20), default="unverified", nullable=False)
+    # Module 2: the record revision that IOC and entity extraction last processed.
+    # 0 means "never", and extraction runs again whenever revision moves past it.
+    ioc_revision: Mapped[int] = mapped_column(Integer, default=0, nullable=False, index=True)
+
+    source: Mapped["Source"] = relationship(lazy="joined", viewonly=True)
+
+    @property
+    def is_demo(self) -> bool:
+        """True for sample data. Every API response carries this so a UI can badge it."""
+        return bool(self.source and self.source.is_demo)
 
 
 class AnalystReview(Base):
@@ -221,3 +233,109 @@ class ReliabilitySnapshot(Base):
     refuted_findings: Mapped[int] = mapped_column(Integer, default=0)
     runs_sampled: Mapped[int] = mapped_column(Integer, default=0)
     last_successful_run: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class Observable(Base):
+    """One indicator value (an IP, domain, hash, ...), deduplicated across all sources."""
+
+    __tablename__ = "observables"
+    __table_args__ = (
+        UniqueConstraint("obs_type", "value"),
+        Index("ix_observables_last_seen", "last_seen"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    obs_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    value: Mapped[str] = mapped_column(String(2048), nullable=False)  # normalised, never defanged
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    source_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False, index=True)
+    sighting_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    flags: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    # True only while every sighting comes from a demo source.
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+    sightings: Mapped[list["ObservableSighting"]] = relationship(
+        back_populates="observable", cascade="all, delete-orphan"
+    )
+    enrichments: Mapped[list["Enrichment"]] = relationship(
+        back_populates="observable", cascade="all, delete-orphan"
+    )
+
+
+class ObservableSighting(Base):
+    """Evidence: where in which record an indicator was seen."""
+
+    __tablename__ = "observable_sightings"
+    __table_args__ = (UniqueConstraint("observable_id", "event_id", "field"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    observable_id: Mapped[int] = mapped_column(
+        ForeignKey("observables.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    event_id: Mapped[str] = mapped_column(
+        ForeignKey("intelligence_records.event_id"), index=True, nullable=False
+    )
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True, nullable=False)
+    field: Mapped[str] = mapped_column(String(20), nullable=False)  # title | description | content
+    start: Mapped[int] = mapped_column(Integer, nullable=False)
+    end: Mapped[int] = mapped_column(Integer, nullable=False)
+    snippet: Mapped[str] = mapped_column(String(400), nullable=False)
+    was_defanged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    seen_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+    observable: Mapped[Observable] = relationship(back_populates="sightings")
+
+
+class Enrichment(Base):
+    """One provider's answer about one observable. Provider output is untrusted text."""
+
+    __tablename__ = "enrichments"
+    __table_args__ = (UniqueConstraint("observable_id", "provider"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    observable_id: Mapped[int] = mapped_column(
+        ForeignKey("observables.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)  # ok | not_found | error
+    data: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    error: Mapped[str | None] = mapped_column(String(500))
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+
+    observable: Mapped[Observable] = relationship(back_populates="enrichments")
+
+
+class Entity(Base):
+    """A named malware family or threat actor found by dictionary match."""
+
+    __tablename__ = "entities"
+    __table_args__ = (UniqueConstraint("kind", "name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    aliases: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class EntityMention(Base):
+    __tablename__ = "entity_mentions"
+    __table_args__ = (UniqueConstraint("entity_id", "event_id", "field"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_id: Mapped[int] = mapped_column(
+        ForeignKey("entities.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    event_id: Mapped[str] = mapped_column(
+        ForeignKey("intelligence_records.event_id"), index=True, nullable=False
+    )
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True, nullable=False)
+    field: Mapped[str] = mapped_column(String(20), nullable=False)
+    start: Mapped[int] = mapped_column(Integer, nullable=False)
+    end: Mapped[int] = mapped_column(Integer, nullable=False)
+    snippet: Mapped[str] = mapped_column(String(400), nullable=False)

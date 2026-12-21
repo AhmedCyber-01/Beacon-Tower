@@ -1,0 +1,54 @@
+{
+  "_notice": "DEMO DATA. SYNTHETIC. Every indicator, organisation and event here is invented. IPs use documentation ranges and domains use example names. Nothing here is real intelligence.",
+  "sources": [
+    {
+      "source_name": "SYNTHETIC Intel Feed A",
+      "source_type": "rss",
+      "base_url": "https://samples.example.org/feed-a.xml",
+      "base_reliability": 0.8,
+      "reliability_rating": 0.8,
+      "allowed_domains": [
+        "samples.example.org"
+      ]
+    },
+    {
+      "source_name": "SYNTHETIC Intel Feed B",
+      "source_type": "rss",
+      "base_url": "https://samples.example.org/feed-b.xml",
+      "base_reliability": 0.6,
+      "reliability_rating": 0.6,
+      "allowed_domains": [
+        "samples.example.org"
+      ]
+    }
+  ],
+  "raw_inputs": [
+    {
+      "source_name": "SYNTHETIC Intel Feed A",
+      "format": "text",
+      "source_url": "https://samples.example.org/feed-a/1",
+      "tags": [
+        "synthetic"
+      ],
+      "payload": "SYNTHETIC: Loader campaign delivers Emotet\nThe loader contacts hxxps://update-check[.]example[.]net/gate.php and 198.51.100.23. Payload SHA256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08. Exploits CVE-2024-3400. Operator mailbox: ops[at]bad-mail.example.com."
+    },
+    {
+      "source_name": "SYNTHETIC Intel Feed B",
+      "format": "text",
+      "source_url": "https://samples.example.org/feed-b/1",
+      "tags": [
+        "synthetic"
+      ],
+      "payload": "SYNTHETIC: Notes on Lazarus Group infrastructure\nSame server 198.51.100.23 seen again, plus 203.0.113.77 and phish-login.example.org. The same payload hash 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 was observed."
+    },
+    {
+      "source_name": "SYNTHETIC Intel Feed B",
+      "format": "text",
+      "source_url": "https://samples.example.org/feed-b/2",
+      "tags": [
+        "synthetic"
+      ],
+      "payload": "SYNTHETIC: Ransomware note mentions LockBit\nWallet 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2 and sample hash 5d41402abc4b2a76b9719d911017c592. Also CVE-2021-44228."
+    }
+  ]
+}

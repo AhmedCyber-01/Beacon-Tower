@@ -59,9 +59,10 @@ def load(factory, path: Path = SAMPLE_FILE) -> dict:
                 select(Source).where(Source.source_name == definition["source_name"])
             )
             if source is None:
-                source = Source(**definition, enabled=False)
+                source = Source(**definition, enabled=False, is_demo=True)
                 session.add(source)
                 session.flush()
+            source.is_demo = True  # sample data is always labelled DEMO DATA
             entries = [e for e in document["raw_inputs"] if e["source_name"] == source.source_name]
             run = CollectionRun(source_id=source.id, status="running", trigger="sample")
             session.add(run)
