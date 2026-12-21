@@ -437,3 +437,14 @@ Run the same checks locally:
 ruff check . && black --check . && mypy backend scripts && pytest --cov=backend --cov-fail-under=80
 helm lint helm/nightwatch
 ```
+
+
+## Terraform (AWS, optional)
+
+`terraform/` creates a VPC, a locked-down security group, a least-privilege IAM role and an EC2 instance running k3s. Costs a few dollars a month; `terraform destroy` removes everything. See [docs/terraform.md](docs/terraform.md).
+
+```bash
+cd terraform && cp terraform.tfvars.example terraform.tfvars   # set allowed_cidr
+terraform init && terraform plan && terraform apply
+terraform destroy
+```
