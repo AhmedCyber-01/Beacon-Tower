@@ -5,6 +5,7 @@
 Everything it creates sits under sources named "SYNTHETIC ..." with is_demo set, so the
 API, the database and the STIX export all label it DEMO DATA. Safe to run twice.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

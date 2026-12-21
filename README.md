@@ -21,7 +21,7 @@ I tried to be honest about what is tested and what isn't, so please read "What I
 | Run-one-job logic, source service, dashboard stats | `backend/services/` |
 | REST API | `backend/api/`, `backend/main.py` |
 | Dashboard (plain HTML/JS, no framework) | `backend/dashboard/` |
-| Tests (190) | `backend/tests/` |
+| Tests | `backend/tests/` |
 | Docker | `Dockerfile`, `docker-compose.yml`, `docker/tor/` |
 | Synthetic sample records | `data/sample_intelligence.json` |
 | Helper scripts | `scripts/` |
@@ -73,6 +73,68 @@ sources are due. To collect from one source right away I call `POST /api/v1/sour
 python -m scripts.acceptance_demo    # 3 integrations, schema, dedup, attribution, outage + retry, stats
 python -m scripts.live_check         # tries every public source you can reach
 ```
+
+## Module 2: normalisation and enrichment
+
+This turns the text Module 1 collects into indicators I can actually use. It finds IPs,
+domains, URLs, hashes, emails, CVE IDs and BTC wallets, refangs `hxxp` and `[.]`, throws out
+the obvious false positives, deduplicates across sources (first seen, last seen, how many
+sources), optionally enriches them, and exports STIX 2.1. Design notes and what I would
+improve are in [docs/module2-pipeline.md](docs/module2-pipeline.md).
+
+```mermaid
+flowchart LR
+    C[Collectors<br/>Module 1] --> R[(intelligence_records)]
+    R -->|extract_pending<br/>every 60s| X[IOC extractor<br/>+ false-positive filters]
+    X --> O[(observables<br/>+ sightings)]
+    X --> E[(entities<br/>malware, actors)]
+    O -->|enrich_pending<br/>every 120s| P[Providers<br/>KEV, GeoIP, EPSS, NVD,<br/>AbuseIPDB, VirusTotal, RDAP]
+    P --> N[(enrichments)]
+    Redis[(Redis<br/>rate limits, cooldowns)] -.-> P
+    O --> S[STIX 2.1 bundle]
+    N --> S
+    E --> S
+    S --> A[/api/v1/stix/bundle/]
+```
+
+Enrichment is optional. Anything that sends an indicator to a third party stays off until
+I set `NW_ENRICH_EXTERNAL=true`, and the keyed providers (VirusTotal, AbuseIPDB) also need
+their key. `GET /api/v1/enrichment/providers` shows what is on and why anything is off.
+
+### Run it
+
+```bash
+pip install -r requirements-dev.txt
+alembic upgrade head                      # or let the API container do it on start
+python -m scripts.load_samples            # DEMO DATA, clearly labelled
+python -m scripts.load_demo_iocs          # DEMO DATA with indicators in it
+uvicorn backend.main:create_app --factory --port 8001
+```
+
+With Docker, `docker compose up -d --build` does the migration and starts the worker with
+the new `process` and `enrich` queues. Extraction runs on the beat schedule, or I can call
+`POST /api/v1/pipeline/run` with the admin key.
+
+New endpoints (all need an API key, header `X-API-Key`):
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /api/v1/observables` | indicators, filter by `type`, `q`, `min_sources`, `include_demo` |
+| `GET /api/v1/observables/{id}` | sources, sightings with evidence snippets, enrichment |
+| `GET /api/v1/entities` | malware families and threat actors found in text |
+| `GET /api/v1/enrichment/providers` | which providers are on, and why any are off |
+| `GET /api/v1/stix/bundle` | STIX 2.1 bundle (demo data excluded unless `include_demo=true`) |
+| `POST /api/v1/pipeline/run` | queue extraction and enrichment now (admin) |
+| `GET /metrics` | Prometheus metrics (no key, keep it on localhost) |
+
+### Test it
+
+```bash
+pytest --cov=backend      # 275 tests, no network calls
+ruff check . && black --check . && mypy backend scripts
+```
+
+Every log line is JSON with a correlation id (send `X-Request-ID` to choose it).
 
 ## Docker
 

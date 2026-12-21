@@ -21,6 +21,8 @@ x-policy: &policy
   NW_MISP_HOSTS: ${NW_MISP_HOSTS:-}
   NW_PRIVATE_HOSTS: ${NW_PRIVATE_HOSTS:-}
   NW_ALLOWED_PORTS: ${NW_ALLOWED_PORTS:-443}
+  NW_ENRICH_EXTERNAL: ${NW_ENRICH_EXTERNAL:-false}
+  NW_ENRICH_EXTRA_HOSTS: ${NW_ENRICH_EXTRA_HOSTS:-}
 
 # Only the worker ever contacts sources, so only the worker gets their credentials.
 x-source-secrets: &source_secrets
@@ -28,6 +30,9 @@ x-source-secrets: &source_secrets
   NW_CRED_URLHAUS_AUTH_KEY: ${NW_CRED_URLHAUS_AUTH_KEY:-}
   NW_CRED_MISP_API_KEY: ${NW_CRED_MISP_API_KEY:-}
   NW_CRED_TELEGRAM_BOT_TOKEN: ${NW_CRED_TELEGRAM_BOT_TOKEN:-}
+  NW_CRED_VIRUSTOTAL_API_KEY: ${NW_CRED_VIRUSTOTAL_API_KEY:-}
+  NW_CRED_ABUSEIPDB_API_KEY: ${NW_CRED_ABUSEIPDB_API_KEY:-}
+  NW_CRED_NVD_API_KEY: ${NW_CRED_NVD_API_KEY:-}
 
 services:
   db:
@@ -61,6 +66,7 @@ services:
 
   api:
     <<: *app
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn backend.main:create_app --factory --host 0.0.0.0 --port 8000"]
     environment:
       <<: [*storage, *policy]
     ports: ["127.0.0.1:8001:8000"]  # localhost only; put TLS in front before exposing
@@ -76,7 +82,7 @@ services:
 
   worker:
     <<: *app
-    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "collect,maintenance", "--concurrency=4", "--loglevel=info"]
+    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "collect,maintenance,process,enrich", "--concurrency=4", "--loglevel=info"]
     environment:
       <<: [*storage, *policy, *source_secrets]
     networks: [backend, egress]
