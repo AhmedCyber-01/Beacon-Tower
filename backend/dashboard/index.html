@@ -3,121 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080b10">
-  <title>NIGHTWATCH AI — Threat Intelligence Operations</title>
+  <meta name="theme-color" content="#0b0709">
+  <title>NIGHTWATCH AI</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="/dashboard" aria-label="Nightwatch home">
+      <a class="brand" href="#/overview" aria-label="NIGHTWATCH home">
         <span class="brand-mark"><span></span><span></span><span></span></span>
         <span><strong>NIGHTWATCH</strong><small>THREAT INTELLIGENCE</small></span>
       </a>
-      <div class="side-label">WORKSPACE</div>
-      <a class="nav-item active" href="#overview"><span class="nav-icon">◈</span> Overview</a>
-      <a class="nav-item" href="#sources-section"><span class="nav-icon">⌁</span> Intelligence sources</a>
-      <a class="nav-item" href="#jobs-section"><span class="nav-icon">◷</span> Collection jobs</a>
-      <a class="nav-item" href="#records-section"><span class="nav-icon">⌕</span> Intelligence feed</a>
+      <nav id="nav" aria-label="Main">
+        <a class="nav-item" data-view="overview" href="#/overview"><i>◈</i> Overview</a>
+        <a class="nav-item" data-view="indicators" href="#/indicators"><i>⌕</i> Indicators</a>
+        <a class="nav-item" data-view="actors" href="#/actors"><i>☍</i> Actors &amp; malware</a>
+        <a class="nav-item" data-view="graph" href="#/graph"><i>⌘</i> Graph</a>
+        <a class="nav-item" data-view="collectors" href="#/collectors"><i>⌁</i> Collectors</a>
+      </nav>
       <div class="side-bottom">
-        <div class="system-card">
-          <span class="system-indicator"></span>
-          <div><strong>COLLECTION ENGINE</strong><small>Read-only view</small></div>
-        </div>
-        <div class="side-foot">NIGHTWATCH AI <span>v1.0</span></div>
+        <div class="system-card"><span class="dot"></span><div><strong>READ-ONLY VIEW</strong><small>Nothing to configure here</small></div></div>
+        <div class="side-foot">NIGHTWATCH AI</div>
       </div>
     </aside>
-
     <main class="main">
-      <header class="topbar">
-        <div>
-          <div class="eyebrow">SECURITY OPERATIONS / OVERVIEW</div>
-          <h1>Threat intelligence <span>overview</span></h1>
-          <p class="subhead">Monitor collection health, source reliability and incoming intelligence.</p>
-        </div>
-        <div class="top-actions">
-          <div class="live-pill"><i></i><span>LIVE MONITORING</span></div>
-        </div>
-      </header>
-
-      <div id="message" class="notice" role="status">
-        <span class="notice-dot"></span>
-        Loading collection data…
-      </div>
-
-      <div id="content" hidden>
-        <section id="overview" class="section-block">
-          <div class="section-heading">
-            <div><div class="eyebrow">AT A GLANCE</div><h2>Operations snapshot</h2></div>
-            <div class="updated-label"><span class="pulse-dot"></span><span id="updated">Waiting for data</span></div>
-          </div>
-          <div class="metrics-grid" id="tiles" aria-label="Summary metrics"></div>
-        </section>
-
-        <section class="dashboard-grid">
-          <article class="panel activity-panel">
-            <div class="panel-head">
-              <div><div class="eyebrow">COLLECTION ACTIVITY</div><h2>Source performance</h2></div>
-              <span class="panel-tag">BY RECORD VOLUME</span>
-            </div>
-            <div id="bars" class="bars"></div>
-          </article>
-          <article class="panel health-panel">
-            <div class="panel-head">
-              <div><div class="eyebrow">SYSTEM STATUS</div><h2>Pipeline health</h2></div>
-              <span class="health-icon">⌁</span>
-            </div>
-            <div id="health-summary" class="health-summary"></div>
-            <div class="health-foot">Source status is based on the latest collector health reported by the API.</div>
-          </article>
-        </section>
-
-        <section id="sources-section" class="panel section-panel">
-          <div class="panel-head">
-            <div><div class="eyebrow">CONNECTORS</div><h2>Intelligence sources</h2><p class="panel-sub">Health, reliability, quota and collection controls.</p></div>
-            <span class="panel-tag">SOURCE CONTROL</span>
-          </div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Source</th><th>Status</th><th class="num">Records</th><th class="num">Reliability</th><th>Last success</th><th class="num">Requests today</th><th>Rate limit</th><th>Last error</th></tr></thead>
-            <tbody id="sources"></tbody>
-          </table></div>
-        </section>
-
-        <section id="jobs-section" class="panel section-panel">
-          <div class="panel-head">
-            <div><div class="eyebrow">AUTOMATION</div><h2>Recent collection jobs</h2><p class="panel-sub">Track ingestion runs and processing outcomes.</p></div>
-            <span class="panel-tag">LATEST RUNS</span>
-          </div>
-          <div class="table-wrap"><table>
-            <thead><tr><th class="num">Job</th><th>Source</th><th>Status</th><th>Started</th><th class="num">Fetched</th><th class="num">New</th><th class="num">Updated</th><th class="num">Unchanged</th><th class="num">Duplicate</th><th class="num">Rejected</th><th class="num">Attempt</th></tr></thead>
-            <tbody id="runs"></tbody>
-          </table></div>
-        </section>
-
-        <section class="panel section-panel">
-          <div class="panel-head">
-            <div><div class="eyebrow">DIAGNOSTICS</div><h2>Collection errors</h2><p class="panel-sub">Failures and retryable issues reported by collectors.</p></div>
-            <span class="panel-tag">ERROR LOG</span>
-          </div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Time</th><th>Source</th><th>Type</th><th>Message</th><th>Retryable</th></tr></thead>
-            <tbody id="errors"></tbody>
-          </table></div>
-        </section>
-
-        <section id="records-section" class="panel section-panel">
-          <div class="panel-head">
-            <div><div class="eyebrow">INTELLIGENCE STREAM</div><h2>Latest unique records</h2><p class="panel-sub">Collected reports and their current analyst claim status.</p></div>
-            <span class="panel-tag">RECENT INTELLIGENCE</span>
-          </div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Title</th><th>Source</th><th>Published</th><th>Claim status</th><th>Extraction</th></tr></thead>
-            <tbody id="records"></tbody>
-          </table></div>
-          <p class="table-note">Source reliability measures collector performance. Claim status describes an individual record and changes only through analyst review.</p>
-        </section>
-        <footer class="footer">NIGHTWATCH AI <span>·</span> Intelligence collection and monitoring <span>·</span> Auto-refresh enabled</footer>
-      </div>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <div id="view" aria-live="polite"></div>
     </main>
   </div>
   <script src="/static/app.js"></script>
