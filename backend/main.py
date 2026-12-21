@@ -16,10 +16,13 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from backend.api.ai_routes import router as ai_router
+from backend.api.alert_routes import router as alert_router
 from backend.api.dashboard_api import router as dashboard_router
+from backend.api.integration_routes import router as integration_router
 from backend.api.pipeline_routes import router as pipeline_router
 from backend.api.routes import router
 from backend.api.scoring_routes import router as scoring_router
+from backend.api.taxii_routes import router as taxii_router
 from backend.config import Settings, get_settings
 from backend.database.db import init_db, make_engine, make_session_factory
 from backend.observability import install as install_observability
@@ -114,5 +117,8 @@ def create_app(
     app.include_router(pipeline_router)
     app.include_router(scoring_router)
     app.include_router(ai_router)
+    app.include_router(alert_router)
+    app.include_router(integration_router)
+    app.include_router(taxii_router)
     app.include_router(dashboard_router)
     return app
