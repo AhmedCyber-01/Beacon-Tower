@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     cred_virustotal_api_key: SecretStr = SecretStr("")
     cred_abuseipdb_api_key: SecretStr = SecretStr("")
     cred_nvd_api_key: SecretStr = SecretStr("")  # optional: only raises the NVD rate limit
+    cred_anthropic_api_key: SecretStr = SecretStr("")
+    cred_openai_api_key: SecretStr = SecretStr("")
 
     # Module 2: enrichment. Looking up an indicator tells the provider what we are
     # investigating, so every lookup that leaves this machine is off until switched on.
@@ -81,6 +83,17 @@ class Settings(BaseSettings):
     link_expiry_days: int = 90
     rescore_interval_seconds: int = 6 * 3600
     score_batch_size: int = 500
+
+    # Module 4: the optional LLM layer. "none" keeps it off. "ollama" keeps report text on
+    # this network. "anthropic" and "openai" send report text to that company, so they also
+    # need NW_LLM_ALLOW_EXTERNAL=true and a key.
+    llm_provider: str = "none"
+    llm_model: str = ""  # empty picks a small default per provider
+    llm_base_url: str = "http://ollama:11434"
+    llm_allow_external: bool = False
+    llm_timeout_seconds: float = 180.0  # CPU-only models are slow
+    llm_max_input_chars: int = 6000
+    llm_max_output_tokens: int = 400
 
     # Limits
     connect_timeout: float = 10.0
@@ -128,6 +141,8 @@ class Settings(BaseSettings):
             self.cred_virustotal_api_key,
             self.cred_abuseipdb_api_key,
             self.cred_nvd_api_key,
+            self.cred_anthropic_api_key,
+            self.cred_openai_api_key,
             self.onion_gateway_token,
         )
         return [s.get_secret_value() for s in secrets if s.get_secret_value()]
