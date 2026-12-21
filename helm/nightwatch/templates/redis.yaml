@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "nightwatch.fullname" . }}-redis
+  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  serviceName: {{ include "nightwatch.fullname" . }}-redis
+  replicas: 1
+  selector:
+    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "redis") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "nightwatch.selector" (dict "root" . "component" "redis") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          # The password comes from the environment so it never shows up in the manifest.
+          command: ["sh", "-c", "exec redis-server --requirepass \"$REDIS_PASSWORD\" --appendonly yes --dir /data"]
+          ports: [{name: redis, containerPort: 6379}]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "nightwatch.secretName" . }}, key: REDIS_PASSWORD}}
+            - name: REDISCLI_AUTH
+              valueFrom: {secretKeyRef: {name: {{ include "nightwatch.secretName" . }}, key: REDIS_PASSWORD}}
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources: {{- toYaml .Values.redis.resources | nindent 12 }}
+          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: data, mountPath: /data}]
+      {{- if not .Values.redis.persistence.enabled }}
+      volumes: [{name: data, emptyDir: {}}]
+      {{- end }}
+  {{- if .Values.redis.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.redis.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.redis.persistence.size }}}}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nightwatch.fullname" . }}-redis
+  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "nightwatch.selector" (dict "root" . "component" "redis") | nindent 4 }}
+  ports: [{name: redis, port: 6379, targetPort: redis}]

@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nightwatch.fullname" . }}-api
+  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "nightwatch.selector" (dict "root" . "component" "api") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "nightwatch.fullname" . }}
+      automountServiceAccountToken: false
+      securityContext: {{- toYaml .Values.securityContext | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: migrate
+          image: {{ include "nightwatch.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["alembic", "upgrade", "head"]
+          env: {{- include "nightwatch.commonEnv" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      containers:
+        - name: api
+          image: {{ include "nightwatch.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["uvicorn", "backend.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "{{ .Values.api.port }}"]
+          ports: [{name: http, containerPort: {{ .Values.api.port }}}]
+          envFrom:
+            - configMapRef: {name: {{ include "nightwatch.fullname" . }}-config}
+            {{- if .Values.secrets.apiCredentialsSecret }}
+            - secretRef: {name: {{ .Values.secrets.apiCredentialsSecret }}}
+            {{- end }}
+          env: {{- include "nightwatch.commonEnv" . | nindent 12 }}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 3
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 30
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nightwatch.fullname" . }}-api
+  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "nightwatch.selector" (dict "root" . "component" "api") | nindent 4 }}
+  ports: [{name: http, port: {{ .Values.api.port }}, targetPort: http}]

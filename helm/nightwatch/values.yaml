@@ -1,0 +1,105 @@
+# Defaults are meant for a local kind or k3d cluster. Nothing secret lives in this file.
+
+image:
+  repository: nightwatch-collector     # for ghcr.io use ghcr.io/<owner>/nightwatch-collector
+  tag: "1.0"                           # CI sets this to the commit SHA
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Secrets. By default the chart creates a Secret with random passwords and API keys the first
+# time (and keeps them on upgrade). To bring your own, create a Secret with the keys
+# POSTGRES_PASSWORD, REDIS_PASSWORD, NW_ADMIN_API_KEY, NW_READ_API_KEY and set existingSecret.
+secrets:
+  existingSecret: ""
+  postgresPassword: ""
+  redisPassword: ""
+  adminApiKey: ""
+  readApiKey: ""
+  # Optional Secrets that I create myself with NW_CRED_* keys (source, alert, LLM credentials).
+  # Only the worker gets the first one and only the API gets the second.
+  workerCredentialsSecret: ""
+  apiCredentialsSecret: ""
+
+# Non-secret NW_* settings, copied into a ConfigMap.
+config:
+  NW_ALLOWED_DOMAINS: "www.cisa.gov,raw.githubusercontent.com,otx.alienvault.com,urlhaus-api.abuse.ch,api.telegram.org,api.ransomware.live,isc.sans.edu,pypi.org"
+  NW_ALLOWED_PORTS: "443"
+  NW_ENRICH_EXTERNAL: "false"
+  NW_LLM_ALLOW_EXTERNAL: "false"
+  NW_DASHBOARD_OPEN_READ: "true"
+
+securityContext:               # applied to every pod of the app image
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+
+api:
+  replicas: 1                   # keep 1 while migrations run in an init container
+  port: 8000
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+worker:
+  replicas: 1
+  concurrency: 4
+  queues: "collect,maintenance,process,enrich,score,alert"
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 768Mi}
+
+beat:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 250m, memory: 256Mi}
+
+dashboard:
+  enabled: true
+  image:
+    repository: nightwatch-dashboard
+    tag: "1.0"
+  port: 8080
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 64Mi}
+
+postgres:
+  image: postgres:16-alpine
+  persistence: {enabled: true, size: 2Gi, storageClass: ""}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+redis:
+  image: redis:7-alpine
+  persistence: {enabled: true, size: 512Mi, storageClass: ""}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+# Self-hosted LLM. Off by default because the model download is large and CPU inference is slow.
+ollama:
+  enabled: false
+  image: ollama/ollama:0.6.8
+  model: llama3.2:1b
+  persistence: {enabled: true, size: 5Gi, storageClass: ""}
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {cpu: "2", memory: 3Gi}
+
+# Exposes Celery queue depth and task counters. Pairs with the Prometheus config in monitoring/.
+monitoring:
+  enabled: false
+  exporter:
+    image: danihodovic/celery-exporter:0.10.10
+    resources:
+      requests: {cpu: 20m, memory: 64Mi}
+      limits: {cpu: 200m, memory: 128Mi}
+
+networkPolicies:
+  enabled: true   # kind's default CNI ignores these; Calico or Cilium (or k3s) enforce them
+  # Namespace labels allowed to reach the API and dashboard (for example an ingress controller).
+  ingressFromNamespaces: []
+  workerEgressPorts: [443]
