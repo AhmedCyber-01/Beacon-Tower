@@ -4,13 +4,14 @@ Everything here is pure string work. Nothing is fetched, resolved or executed, a
 every candidate is validated before it is returned. Defanged forms (``hxxp``,
 ``[.]``, ``[at]``) are refanged first, and each result remembers whether it was.
 """
+
 from __future__ import annotations
 
 import hashlib
 import ipaddress
 import re
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from functools import lru_cache
 from urllib.parse import urlsplit, urlunsplit
 
@@ -21,7 +22,7 @@ MAX_TEXT_CHARS = 500_000
 MAX_IOCS_PER_TEXT = 5_000
 
 
-class IocType(str, Enum):
+class IocType(StrEnum):
     IPV4 = "ipv4"
     IPV6 = "ipv6"
     DOMAIN = "domain"
@@ -214,8 +215,10 @@ _EMAIL_DOMAIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.\-]{0,250}[A-Za-z0-9])?")
 def _is_plausible_hash(value: str) -> bool:
     # Real hashes mix digits and letters. This drops long numeric IDs and "aaaa…" runs.
     lowered = value.lower()
-    return any(c.isdigit() for c in lowered) and any(c in "abcdef" for c in lowered) and (
-        len(set(lowered)) > 4
+    return (
+        any(c.isdigit() for c in lowered)
+        and any(c in "abcdef" for c in lowered)
+        and (len(set(lowered)) > 4)
     )
 
 
@@ -256,7 +259,13 @@ def extract_iocs(
             return
         seen.add((kind, value))
         found.append(
-            ExtractedIoc(kind, value, start, end, defanged_text and _span_was_defanged(text, plain, start, end))
+            ExtractedIoc(
+                kind,
+                value,
+                start,
+                end,
+                defanged_text and _span_was_defanged(text, plain, start, end),
+            )
         )
         if claim:
             taken.add(start, end)
@@ -301,7 +310,9 @@ def extract_iocs(
             keep(IocType.CVE, f"CVE-{year}-{match.group(2)}", match.start(), match.end())
     for kind, pattern in _HASHES:
         for match in pattern.finditer(plain):
-            if not taken.overlaps(match.start(), match.end()) and _is_plausible_hash(match.group(0)):
+            if not taken.overlaps(match.start(), match.end()) and _is_plausible_hash(
+                match.group(0)
+            ):
                 keep(kind, match.group(0).lower(), match.start(), match.end())
     for match in _BTC_LEGACY.finditer(plain):
         if not taken.overlaps(match.start(), match.end()) and valid_base58check_btc(match.group(0)):

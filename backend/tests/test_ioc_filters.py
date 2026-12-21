@@ -34,13 +34,17 @@ def test_false_positives_dropped_with_reason(text, reason):
 
 
 def test_real_indicators_survive():
-    result, dropped = kept("45.77.10.20 is not listed but 91.214.124.9 bad-domain.xyz CVE-2024-3400")
+    result, dropped = kept(
+        "45.77.10.20 is not listed but 91.214.124.9 bad-domain.xyz CVE-2024-3400"
+    )
     assert ("domain", "bad-domain.xyz") in result and ("cve", "CVE-2024-3400") in result
     assert ("ipv4", "91.214.124.9") in result
 
 
 def test_full_url_on_a_top_site_is_kept_but_the_bare_site_is_not():
-    result, _ = kept("https://github.com/user/repo/releases/download/v1/payload.exe and https://github.com/")
+    result, _ = kept(
+        "https://github.com/user/repo/releases/download/v1/payload.exe and https://github.com/"
+    )
     assert ("url", "https://github.com/user/repo/releases/download/v1/payload.exe") in result
     assert ("url", "https://github.com/") not in result
 
@@ -65,7 +69,8 @@ def test_documentation_addresses_and_example_names_pass_for_demo_data_only():
     assert live == set() and sum(dropped.values()) == 2
     result, dropped = apply_filters(extract_iocs(text), load_lists(), demo=True)
     assert {(i.type.value, i.value) for i in result} == {
-        ("ipv4", "198.51.100.23"), ("domain", "c2.example.net"),
+        ("ipv4", "198.51.100.23"),
+        ("domain", "c2.example.net"),
     }
     # Private ranges stay out even for demo data.
     assert apply_filters(extract_iocs("10.0.0.1"), load_lists(), demo=True)[0] == []

@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from sqlalchemy import select
 
 from backend.database.models import (
@@ -12,7 +10,6 @@ from backend.database.models import (
 from backend.processors.ioc_filters import load_lists
 from backend.processors.observables import extract_from_record, extract_pending
 from backend.tests.pipeline_helpers import ingest, text_item
-from backend.utils import utcnow
 
 LISTS = load_lists()
 
@@ -26,17 +23,28 @@ def extract_all(factory):
 
 def test_extracts_and_stores_evidence(factory, make_source):
     source = make_source(source_name="A")
-    ingest(factory, source, text_item(
-        "1", "Loader report", "C2 at hxxp://bad-c2[.]xyz/gate and 91.214.124.9. See CVE-2024-3400.",
-        published="2026-12-01T10:00:00Z"))
+    ingest(
+        factory,
+        source,
+        text_item(
+            "1",
+            "Loader report",
+            "C2 at hxxp://bad-c2[.]xyz/gate and 91.214.124.9. See CVE-2024-3400.",
+            published="2026-12-01T10:00:00Z",
+        ),
+    )
     stats = extract_all(factory)
     assert stats.records == 1 and stats.new_observables >= 3
     with factory() as session:
         values = {(o.obs_type, o.value) for o in session.scalars(select(Observable))}
-        assert {("ip" + "v4", "91.214.124.9"), ("domain", "bad-c2.xyz"),
-                ("cve", "CVE-2024-3400")} <= values
+        assert {
+            ("ip" + "v4", "91.214.124.9"),
+            ("domain", "bad-c2.xyz"),
+            ("cve", "CVE-2024-3400"),
+        } <= values
         sighting = session.scalar(
-            select(ObservableSighting).join(Observable).where(Observable.value == "bad-c2.xyz"))
+            select(ObservableSighting).join(Observable).where(Observable.value == "bad-c2.xyz")
+        )
         assert sighting.field == "content" and sighting.was_defanged
         assert "bad-c2.xyz" in sighting.snippet
         assert sighting.seen_at.isoformat().startswith("2026-12-01")
@@ -44,9 +52,19 @@ def test_extracts_and_stores_evidence(factory, make_source):
 
 def test_dedup_across_sources_tracks_first_last_and_count(factory, make_source):
     a, b = make_source(source_name="A"), make_source(source_name="B")
-    ingest(factory, a, text_item("1", "First", "bad host 91.214.124.9", published="2026-11-01T00:00:00Z"))
-    ingest(factory, b, text_item("2", "Second", "again 91.214.124.9", published="2026-12-05T00:00:00Z"))
-    ingest(factory, b, text_item("3", "Third", "and again 91.214.124.9", published="2026-12-06T00:00:00Z"))
+    ingest(
+        factory,
+        a,
+        text_item("1", "First", "bad host 91.214.124.9", published="2026-11-01T00:00:00Z"),
+    )
+    ingest(
+        factory, b, text_item("2", "Second", "again 91.214.124.9", published="2026-12-05T00:00:00Z")
+    )
+    ingest(
+        factory,
+        b,
+        text_item("3", "Third", "and again 91.214.124.9", published="2026-12-06T00:00:00Z"),
+    )
     extract_all(factory)
     with factory() as session:
         (obs,) = session.scalars(select(Observable).where(Observable.value == "91.214.124.9"))
@@ -71,15 +89,27 @@ def test_extraction_is_idempotent_and_follows_record_revisions(factory, make_sou
 
 def test_race_on_the_same_value_does_not_create_two_rows(factory, make_source):
     source = make_source(source_name="A")
-    ingest(factory, source, text_item("1", "One", "91.214.124.9"), text_item("2", "Two", "91.214.124.9 again"))
+    ingest(
+        factory,
+        source,
+        text_item("1", "One", "91.214.124.9"),
+        text_item("2", "Two", "91.214.124.9 again"),
+    )
     extract_all(factory)
     with factory() as session:
-        assert len(list(session.scalars(select(Observable).where(Observable.value == "91.214.124.9")))) == 1
+        assert (
+            len(list(session.scalars(select(Observable).where(Observable.value == "91.214.124.9"))))
+            == 1
+        )
 
 
 def test_false_positives_are_counted_not_stored(factory, make_source):
     source = make_source(source_name="A")
-    ingest(factory, source, text_item("1", "Noise", "10.0.0.1 8.8.8.8 www.google.com real 91.214.124.9"))
+    ingest(
+        factory,
+        source,
+        text_item("1", "Noise", "10.0.0.1 8.8.8.8 www.google.com real 91.214.124.9"),
+    )
     stats = extract_all(factory)
     assert stats.dropped["private or reserved address"] == 1
     assert stats.dropped["well-known benign service"] == 1
@@ -100,8 +130,15 @@ def test_demo_sources_produce_demo_observables_and_mixed_ones_are_real(factory, 
 
 def test_entities_are_matched_with_evidence(factory, make_source):
     source = make_source(source_name="A")
-    ingest(factory, source, text_item(
-        "1", "Campaign", "Fancy Bear and Emotet were used. The word emotet alone, lowercase, is ignored."))
+    ingest(
+        factory,
+        source,
+        text_item(
+            "1",
+            "Campaign",
+            "Fancy Bear and Emotet were used. The word emotet alone, lowercase, is ignored.",
+        ),
+    )
     extract_all(factory)
     with factory() as session:
         names = {(e.kind, e.name) for e in session.scalars(select(Entity))}

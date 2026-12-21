@@ -3,6 +3,7 @@
 Each rule returns a short reason, so we can count what was dropped and why. The lists
 live in plain text files under ``data/filters`` and can be extended without code changes.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -15,8 +16,17 @@ from backend.processors.ioc_extractor import ExtractedIoc, IocType, registrable_
 
 FILTER_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "filters"
 RESERVED_SUFFIXES = (
-    ".example", ".invalid", ".test", ".localhost", ".local", ".internal", ".lan", ".home",
-    ".corp", ".intranet", ".arpa",
+    ".example",
+    ".invalid",
+    ".test",
+    ".localhost",
+    ".local",
+    ".internal",
+    ".lan",
+    ".home",
+    ".corp",
+    ".intranet",
+    ".arpa",
 )
 RESERVED_DOMAINS = ("example.com", "example.net", "example.org")
 DOCUMENTATION_NETWORKS = tuple(
@@ -57,7 +67,9 @@ def load_lists(
     top_sites_file: str = "", sinkholes_file: str = "", directory: str = ""
 ) -> FilterLists:
     base = Path(directory) if directory else FILTER_DIR
-    top_domains, top_nets = _split_ips(_read_lines(Path(top_sites_file) if top_sites_file else base / "top_sites.txt"))
+    top_domains, top_nets = _split_ips(
+        _read_lines(Path(top_sites_file) if top_sites_file else base / "top_sites.txt")
+    )
     benign_domains, benign_nets = _split_ips(_read_lines(base / "benign_ips.txt"))
     sink_domains, sink_nets = _split_ips(
         _read_lines(Path(sinkholes_file) if sinkholes_file else base / "sinkholes.txt")

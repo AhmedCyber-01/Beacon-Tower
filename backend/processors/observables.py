@@ -5,6 +5,7 @@ mentions it, we add a ``sighting`` that stores *where* (field and character span
 evidence can be shown later. ``first_seen``, ``last_seen`` and ``source_count`` are kept
 up to date from those sightings.
 """
+
 from __future__ import annotations
 
 import json
@@ -36,9 +37,12 @@ def _fields_to_scan(record: IntelligenceRecord) -> list[str]:
     """Skip a description that is just a piece of the content, so evidence is not doubled."""
     content = record.content or ""
     return [
-        name for name in FIELDS
+        name
+        for name in FIELDS
         if not (name == "description" and record.description and record.description in content)
     ]
+
+
 SNIPPET_RADIUS = 100
 ENTITY_SEED = Path(__file__).resolve().parent.parent.parent / "data" / "entities.seed.json"
 
@@ -52,7 +56,7 @@ class ExtractionStats:
     mentions: int = 0
     dropped: dict[str, int] = field(default_factory=dict)
 
-    def merge(self, other: "ExtractionStats") -> None:
+    def merge(self, other: ExtractionStats) -> None:
         self.records += other.records
         self.iocs_found += other.iocs_found
         self.iocs_kept += other.iocs_kept
@@ -86,15 +90,22 @@ def _get_or_create(
     try:
         with session.begin_nested():  # another worker may insert the same value first
             observable = Observable(
-                obs_type=kind, value=ioc.value, first_seen=seen, last_seen=seen,
-                source_count=0, sighting_count=0, flags=[], is_demo=demo,
+                obs_type=kind,
+                value=ioc.value,
+                first_seen=seen,
+                last_seen=seen,
+                source_count=0,
+                sighting_count=0,
+                flags=[],
+                is_demo=demo,
             )
             session.add(observable)
             session.flush()
         stats.new_observables += 1
     except IntegrityError:
         observable = session.scalar(query)
-        assert observable is not None
+        if observable is None:
+            raise
     return observable
 
 
@@ -102,8 +113,10 @@ def _refresh_totals(session: Session, observable: Observable) -> None:
     sightings = ObservableSighting
     count, sources, first, last = session.execute(
         select(
-            func.count(sightings.id), func.count(func.distinct(sightings.source_id)),
-            func.min(sightings.seen_at), func.max(sightings.seen_at),
+            func.count(sightings.id),
+            func.count(func.distinct(sightings.source_id)),
+            func.min(sightings.seen_at),
+            func.max(sightings.seen_at),
         ).where(sightings.observable_id == observable.id)
     ).one()
     real = session.scalar(
@@ -137,7 +150,9 @@ def extract_from_record(
             )
         )
     )
-    session.execute(delete(ObservableSighting).where(ObservableSighting.event_id == record.event_id))
+    session.execute(
+        delete(ObservableSighting).where(ObservableSighting.event_id == record.event_id)
+    )
     session.execute(delete(EntityMention).where(EntityMention.event_id == record.event_id))
     touched: dict[int, Observable] = {}
 
@@ -162,10 +177,15 @@ def extract_from_record(
                 continue
             session.add(
                 ObservableSighting(
-                    observable_id=observable.id, event_id=record.event_id,
-                    source_id=record.source_id, field=field_name, start=ioc.start, end=ioc.end,
+                    observable_id=observable.id,
+                    event_id=record.event_id,
+                    source_id=record.source_id,
+                    field=field_name,
+                    start=ioc.start,
+                    end=ioc.end,
                     snippet=make_snippet(plain, ioc.start, ioc.end),
-                    was_defanged=ioc.defanged, seen_at=seen,
+                    was_defanged=ioc.defanged,
+                    seen_at=seen,
                 )
             )
             session.flush()
@@ -173,9 +193,9 @@ def extract_from_record(
             touched[observable.id] = observable
 
     for observable_id in old - set(touched):  # indicators this record no longer mentions
-        observable = session.get(Observable, observable_id)
-        if observable is not None:
-            touched[observable_id] = observable
+        earlier = session.get(Observable, observable_id)
+        if earlier is not None:
+            touched[observable_id] = earlier
     for observable in touched.values():
         _refresh_totals(session, observable)
         if observable.sighting_count == 0:
@@ -244,8 +264,12 @@ def extract_entities(
             )
             if entity is None:
                 entity = Entity(
-                    kind=pattern.kind, name=pattern.name, aliases=list(pattern.aliases),
-                    first_seen=seen, last_seen=seen, is_demo=demo,
+                    kind=pattern.kind,
+                    name=pattern.name,
+                    aliases=list(pattern.aliases),
+                    first_seen=seen,
+                    last_seen=seen,
+                    is_demo=demo,
                 )
                 session.add(entity)
                 session.flush()
@@ -255,8 +279,12 @@ def extract_entities(
                 entity.is_demo = entity.is_demo and demo
             session.add(
                 EntityMention(
-                    entity_id=entity.id, event_id=record.event_id, source_id=record.source_id,
-                    field=field_name, start=match.start(), end=match.end(),
+                    entity_id=entity.id,
+                    event_id=record.event_id,
+                    source_id=record.source_id,
+                    field=field_name,
+                    start=match.start(),
+                    end=match.end(),
                     snippet=make_snippet(text, match.start(), match.end()),
                 )
             )
@@ -264,9 +292,7 @@ def extract_entities(
     return count
 
 
-def extract_pending(
-    session: Session, lists: FilterLists, limit: int = 200
-) -> ExtractionStats:
+def extract_pending(session: Session, lists: FilterLists, limit: int = 200) -> ExtractionStats:
     """Process records that were never extracted, or whose revision moved on."""
     total = ExtractionStats()
     pending = session.scalars(
@@ -281,6 +307,10 @@ def extract_pending(
 
 
 __all__ = [
-    "ExtractionStats", "extract_entities", "extract_from_record", "extract_pending",
-    "load_entity_seed", "make_snippet",
+    "ExtractionStats",
+    "extract_entities",
+    "extract_from_record",
+    "extract_pending",
+    "load_entity_seed",
+    "make_snippet",
 ]

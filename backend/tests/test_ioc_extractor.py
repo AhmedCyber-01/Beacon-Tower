@@ -1,4 +1,5 @@
 """IOC extraction: every type, defanging, false positives and hostile input."""
+
 import time
 
 import pytest
@@ -20,7 +21,10 @@ def found(text):
 def test_refang_handles_common_defanging():
     assert refang("hxxps://evil[.]example[.]com/x") == "https://evil.example.com/x"
     assert refang("hxxp[:]//a(.)b{.}c") == "http://a.b.c"
-    assert refang("bob[at]example[.]org and bob(@)example.org") == "bob@example.org and bob@example.org"
+    assert (
+        refang("bob[at]example[.]org and bob(@)example.org")
+        == "bob@example.org and bob@example.org"
+    )
     assert refang("fxp://files[dot]example") == "ftp://files.example"
 
 
@@ -103,12 +107,15 @@ def test_btc_validators():
 def test_duplicates_are_reported_once_and_ipv4_mapped_ipv6_is_normalised():
     iocs = extract_iocs("8.8.4.4 8.8.4.4 ::ffff:8.8.4.4 EXAMPLE-bad.COM example-bad.com")
     assert sorted((i.type.value, i.value) for i in iocs) == [
-        ("domain", "example-bad.com"), ("ipv4", "8.8.4.4"),
+        ("domain", "example-bad.com"),
+        ("ipv4", "8.8.4.4"),
     ]
 
 
 def test_url_edge_cases():
-    got = found("(see https://bad.example.net/a.) and https://203.0.113.5:8443/x and hxxp://user:pw@bad.io/")
+    got = found(
+        "(see https://bad.example.net/a.) and https://203.0.113.5:8443/x and hxxp://user:pw@bad.io/"
+    )
     assert ("url", "https://bad.example.net/a") in got
     assert ("url", "https://203.0.113.5:8443/x") in got
     assert ("ipv4", "203.0.113.5") in got
