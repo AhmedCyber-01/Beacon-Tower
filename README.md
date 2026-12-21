@@ -419,3 +419,21 @@ flowchart LR
   B[beat] --> R
   A -.optional.-> O[ollama]
 ```
+
+
+## CI/CD
+
+GitHub Actions runs lint, type checks, tests (80% coverage gate), Docker builds, Trivy (fails on CRITICAL), `helm lint` and a schema check. On `main` it pushes images to ghcr.io tagged with the commit SHA and smoke-tests the chart on a kind cluster. See [docs/ci-cd.md](docs/ci-cd.md).
+
+```mermaid
+flowchart LR
+  P[push / PR] --> T[test] & B[build + Trivy] & H[helm lint + kubeconform]
+  T & B & H -->|main only| PUB[push to ghcr.io :sha]
+  T & B & H -->|main only| K[kind deploy smoke test]
+```
+
+Run the same checks locally:
+```bash
+ruff check . && black --check . && mypy backend scripts && pytest --cov=backend --cov-fail-under=80
+helm lint helm/nightwatch
+```
