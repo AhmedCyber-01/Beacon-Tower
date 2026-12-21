@@ -415,3 +415,34 @@ class AttackMapping(Base):
     end: Mapped[int] = mapped_column(Integer, nullable=False)
     snippet: Mapped[str] = mapped_column(String(400), nullable=False)
     matched_rule: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class AiAnalysis(Base):
+    """One attempt to analyse a record with a model, successful or not. Also the audit log.
+
+    The prompt itself is not stored, only its hash, so a result can be matched to its input
+    without keeping a second copy of the text.
+    """
+
+    __tablename__ = "ai_analyses"
+    __table_args__ = (Index("ix_ai_analyses_event_kind", "event_id", "kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[str] = mapped_column(
+        ForeignKey("intelligence_records.event_id"), index=True, nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    # ok | invalid | error | disabled. Anything but ok carries a plain extractive fallback.
+    status: Mapped[str] = mapped_column(String(12), nullable=False)
+    method: Mapped[str] = mapped_column(String(12), nullable=False)  # llm | extractive
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(10), nullable=False)
+    input_hash: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    result: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
