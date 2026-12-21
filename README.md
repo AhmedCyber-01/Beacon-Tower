@@ -45,7 +45,7 @@ cp .env.example .env        # then set NW_ADMIN_API_KEY and NW_READ_API_KEY to l
 uvicorn backend.main:create_app --factory --reload
 ```
 
-Open http://127.0.0.1:8000/dashboard and paste your read or admin key. API docs are at `/docs`.
+Open http://127.0.0.1:8000/dashboard. It loads straight away, with no login and no key. I gave it two read-only endpoints under `/dashboard-api` that return only counts, source health and plain-text records. Everything else, and every write, still needs an API key under `/api/v1`. If I ever expose the API beyond my own machine I set `NW_DASHBOARD_OPEN_READ=false`. API docs are at `/docs`.
 The default sources (CISA KEV, CISA advisories RSS, CISA ICS CSAF, SANS ISC) are seeded on first start.
 Sources that need a key (URLhaus, OTX) or a terms review (ransomware.live) start disabled.
 
@@ -65,7 +65,7 @@ celery -A backend.scheduler.celery_app beat --loglevel=info
 ```
 
 On Windows add `--pool=solo` to the worker command. Beat checks every minute which enabled
-sources are due. You can also press "Run now" on the dashboard (admin key needed).
+sources are due. To collect from one source right away I call `POST /api/v1/sources/{id}/collect` with the admin key (the dashboard is read-only now).
 
 ### Prove the acceptance criteria on real data
 
@@ -84,7 +84,7 @@ docker compose --profile onion up -d    # optional: Tor path
 
 Dashboard: http://127.0.0.1:8000/dashboard. The compose file runs Postgres, Redis, the API, a worker
 and beat. The `backend` network is internal (no internet); only the worker can reach out.
-Services that do not contact sources are given blank source credentials.
+Only the worker is given the source credentials (OTX, URLhaus, MISP, Telegram). The API, beat and onion worker never receive them. I used to hand them to every service and fixed that.
 
 ## Credentials
 

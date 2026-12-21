@@ -8,8 +8,6 @@ const STATUS = {
   running:["neutral","Running"],failed:["critical","Failed"],blocked:["critical","Blocked"],
   misconfigured:["critical","Misconfigured"],refuted:["critical","Refuted"],disabled:["neutral","Disabled"]
 };
-let apiKey = "";
-try { apiKey = sessionStorage.getItem("nw-key") || ""; } catch (_) {}
 let timer = null;
 const $ = id => document.getElementById(id);
 const fmt = n => n === null || n === undefined ? "—" : Number(n).toLocaleString();
@@ -42,10 +40,9 @@ function fill(id,rows,columns,emptyText){
     const tr=document.createElement("tr");tr.appendChild(td);body.appendChild(tr);
   }
 }
-async function api(path,options={}){
-  const response=await fetch(`/api/v1${path}`,{
-    ...options,headers:{"X-API-Key":apiKey,...(options.headers||{})},cache:"no-store"
-  });
+async function api(path){
+  // Read-only endpoints made for this page. No login and no API key.
+  const response=await fetch(`/dashboard-api${path}`,{cache:"no-store"});
   const body=await response.json().catch(()=>({}));
   if(!response.ok){const error=new Error(body.detail||`HTTP ${response.status}`);error.status=response.status;throw error;}
   return body;
@@ -89,22 +86,6 @@ function rateText(q={}){
   if(q.cooling_down_until) parts.push(`Paused until ${when(q.cooling_down_until)}`);
   return parts.join(" · ")||"Not reported";
 }
-function runButton(source){
-  const button=el("button","Run now","run-button");
-  button.type="button";button.disabled=!source.enabled;
-  button.addEventListener("click",async()=>{
-    button.disabled=true;button.textContent="Queuing…";
-    try{
-      await api(`/sources/${source.id}/collect`,{method:"POST"});
-      setMessage(`Collection queued for ${source.source_name}.`,"success");
-      button.textContent="Queued";setTimeout(load,1800);
-    }catch(error){
-      setMessage(`Could not queue ${source.source_name}: ${error.message}`,"error");
-      button.disabled=!source.enabled;button.textContent="Run now";
-    }
-  });
-  return button;
-}
 function renderSources(sources){
   const sorted=[...sources].sort((a,b)=>(b.enabled-a.enabled)||a.source_name.localeCompare(b.source_name));
   fill("sources",sorted.map(s=>{
@@ -112,9 +93,8 @@ function renderSources(sources){
     const quota=q.daily_quota?`${fmt(q.requests_today)} / ${fmt(q.daily_quota)}`:fmt(q.requests_today);
     return row([[s.source_name],[badge(s.enabled?s.health:"disabled")],[fmt(s.records),"num"],
       [Number(s.reliability_rating??0).toFixed(2),"num"],[when(s.last_successful_run),"nowrap"],
-      [quota,"num"],[rateText(q)],[s.last_error_message?`${s.last_error_type||"Error"}: ${s.last_error_message}`:"None","wrap"],
-      [runButton(s)]]);
-  }),9,"No sources are configured.");
+      [quota,"num"],[rateText(q)],[s.last_error_message?`${s.last_error_type||"Error"}: ${s.last_error_message}`:"None","wrap"]]);
+  }),8,"No sources are configured.");
   const withData=sources.filter(s=>Number(s.records)>0).sort((a,b)=>b.records-a.records);
   const max=Math.max(1,...withData.map(s=>Number(s.records)||0));
   $("bars").replaceChildren();
@@ -156,26 +136,16 @@ function setMessage(message,tone=""){
 }
 async function load(){
   clearTimeout(timer);
-  if(!apiKey)return;
   try{
-    const [summary,records]=await Promise.all([api("/dashboard/summary"),api("/records?limit=15")]);
+    const [summary,records]=await Promise.all([api("/summary"),api("/records?limit=15")]);
     renderTiles(summary.totals);renderHealth(summary.sources);renderSources(summary.sources);
     renderRuns(summary.recent_runs);renderErrors(summary.recent_errors);renderRecords(records.items);
     $("content").hidden=false;
     $("updated").textContent=`Updated ${when(summary.generated_at)} · refreshes every 15 sec`;
     setMessage("Connected to the NIGHTWATCH collection engine.","success");
   }catch(error){
-    if(error.status===401){
-      apiKey="";try{sessionStorage.removeItem("nw-key");}catch(_){}
-      $("content").hidden=true;setMessage("API key rejected. Check your read or admin key.","error");return;
-    }
     setMessage(`Connection issue: ${error.message}. The dashboard will retry automatically.`,"error");
   }
   timer=setTimeout(load,REFRESH_MS);
 }
-$("key-form").addEventListener("submit",event=>{
-  event.preventDefault();apiKey=$("api-key").value.trim();$("api-key").value="";
-  try{sessionStorage.setItem("nw-key",apiKey);}catch(_){}
-  load();
-});
-if(apiKey) load();
+load();

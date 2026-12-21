@@ -37,16 +37,12 @@
         </div>
         <div class="top-actions">
           <div class="live-pill"><i></i><span>LIVE MONITORING</span></div>
-          <form id="key-form" class="connect-form" autocomplete="off">
-            <input id="api-key" type="password" placeholder="Enter API key" aria-label="API key" required>
-            <button type="submit" class="btn-primary">Connect <span>↗</span></button>
-          </form>
         </div>
       </header>
 
       <div id="message" class="notice" role="status">
         <span class="notice-dot"></span>
-        Enter your read or admin API key to connect to the collection engine.
+        Loading collection data…
       </div>
 
       <div id="content" hidden>
@@ -82,7 +78,7 @@
             <span class="panel-tag">SOURCE CONTROL</span>
           </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Source</th><th>Status</th><th class="num">Records</th><th class="num">Reliability</th><th>Last success</th><th class="num">Requests today</th><th>Rate limit</th><th>Last error</th><th>Action</th></tr></thead>
+            <thead><tr><th>Source</th><th>Status</th><th class="num">Records</th><th class="num">Reliability</th><th>Last success</th><th class="num">Requests today</th><th>Rate limit</th><th>Last error</th></tr></thead>
             <tbody id="sources"></tbody>
           </table></div>
         </section>

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     admin_api_key: SecretStr = SecretStr("")
     read_api_key: SecretStr = SecretStr("")
 
+    # The bundled dashboard reads two harmless endpoints without a key.
+    # Turn this off if the API is ever reachable from outside this machine.
+    dashboard_open_read: bool = True
+
     # Network policy (operator controlled, cannot be widened through the API)
     allowed_domains: str = (
         "www.cisa.gov,raw.githubusercontent.com,otx.alienvault.com,"

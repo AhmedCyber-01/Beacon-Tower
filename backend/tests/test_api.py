@@ -158,3 +158,18 @@ def test_seed_file_loads(engine, factory, settings):
     with factory() as session:
         assert seed_sources(session, defaults, "data/sources.default.json") == 8
         assert seed_sources(session, defaults, "data/sources.default.json") == 0
+
+
+def test_dashboard_reads_need_no_key_but_nothing_else_does(client):
+    assert client.get("/dashboard-api/summary").status_code == 200
+    assert client.get("/dashboard-api/records?limit=5").status_code == 200
+    # Everything else still needs a key, and writes still need the admin key.
+    assert client.get("/api/v1/sources").status_code == 401
+    assert client.post("/dashboard-api/summary").status_code == 405
+    assert client.get("/dashboard-api/records?limit=500").status_code == 422
+
+
+def test_dashboard_open_read_can_be_switched_off(settings, engine):
+    closed = settings.model_copy(update={"dashboard_open_read": False})
+    with TestClient(create_app(closed, engine, seed=False)) as client:
+        assert client.get("/dashboard-api/summary").status_code == 404
