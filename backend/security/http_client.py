@@ -214,6 +214,7 @@ class SafeHttpClient:
         json: Any = None,
         accept: tuple[str, ...] = JSON_TYPES,
         max_bytes: int | None = None,
+        ok_statuses: tuple[int, ...] = (200,),
     ) -> HttpResponse:
         """``secret_headers`` are only ever sent to the originally requested origin."""
         if method not in ("GET", "POST"):
@@ -247,7 +248,7 @@ class SafeHttpClient:
                     raise BlockedURLError("redirects are not followed for token-bearing URLs")
                 url = str(httpx.URL(url).join(location))
                 continue
-            return self._classify(response, accept)
+            return self._classify(response, accept, ok_statuses)
         raise BlockedURLError("too many redirects")
 
     async def wait_for_slot(self) -> None:
@@ -365,7 +366,9 @@ class SafeHttpClient:
         if reset is not None:
             self.rate.reset_at = reset
 
-    def _classify(self, response: HttpResponse, accept: tuple[str, ...]) -> HttpResponse:
+    def _classify(
+        self, response: HttpResponse, accept: tuple[str, ...], ok_statuses: tuple[int, ...] = (200,)
+    ) -> HttpResponse:
         status, headers = response.status, response.headers
         if status == 304:
             return response
@@ -392,8 +395,10 @@ class SafeHttpClient:
             raise AccessRestrictedError("HTTP 403: access denied by source")
         if status in (408, 425) or status >= 500:
             raise TemporaryError(f"HTTP {status} from source", retry_after=retry_after)
-        if status != 200:
+        if status not in ok_statuses:
             raise PermanentHTTPError(f"unexpected HTTP status {status}", status=status)
+        if status == 204 and not response.content:
+            return response  # nothing to type-check, for example a Discord webhook
 
         if detect_challenge(headers, response.content) and "text/html" in headers.get(
             "content-type", ""
