@@ -77,3 +77,29 @@ def test_metrics_survive_a_broken_database(factory):
     families = list(DatabaseCollector(Broken()).collect())  # type: ignore[arg-type]
     assert families[0].name == "nightwatch_database_up"
     assert families[0].samples[0].value == 0
+
+
+def test_collector_run_metrics(factory, make_source):
+    from datetime import UTC, datetime
+
+    from backend.database.models import CollectionRun
+
+    source = make_source(source_name="Feed M")
+    with factory() as session:
+        for status in ("success", "success", "failed"):
+            session.add(
+                CollectionRun(
+                    source_id=source,
+                    status=status,
+                    finished_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+    families = {f.name: f for f in DatabaseCollector(factory).collect()}
+    runs = {
+        tuple(s.labels.values()): s.value
+        for s in families["nightwatch_collection_runs"].samples
+        if s.name.endswith("_total")
+    }
+    assert runs[("Feed M", "success")] == 2 and runs[("Feed M", "failed")] == 1
+    assert families["nightwatch_collector_last_success_timestamp_seconds"].samples

@@ -37,6 +37,9 @@ celery_app.conf.update(
     task_soft_time_limit=settings.task_soft_time_limit,
     task_time_limit=settings.task_time_limit,
     task_default_queue="collect",
+    # Lets celery-exporter see task events (success, failure, runtime) for the Grafana panels.
+    worker_send_task_events=True,
+    task_send_sent_event=True,
     task_routes={
         "nightwatch.dispatch_due_sources": {"queue": "maintenance"},
         "nightwatch.maintenance": {"queue": "maintenance"},

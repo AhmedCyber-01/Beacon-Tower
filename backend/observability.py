@@ -28,11 +28,12 @@ from prometheus_client import (
     Histogram,
     generate_latest,
 )
-from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Metric
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.database.models import (
+    CollectionRun,
     Enrichment,
     IntelligenceRecord,
     Observable,
@@ -83,7 +84,7 @@ class DatabaseCollector:
     def __init__(self, factory: sessionmaker[Session]) -> None:
         self.factory = factory
 
-    def collect(self) -> Iterator[GaugeMetricFamily]:
+    def collect(self) -> Iterator[Metric]:
         try:
             with self.factory() as session:
                 yield from self._collect(session)
@@ -94,7 +95,7 @@ class DatabaseCollector:
             yield up
 
     @staticmethod
-    def _collect(session: Session) -> Iterator[GaugeMetricFamily]:
+    def _collect(session: Session) -> Iterator[Metric]:
         up = GaugeMetricFamily("nightwatch_database_up", "1 if the database answered")
         up.add_metric([], 1)
         yield up
@@ -148,6 +149,35 @@ class DatabaseCollector:
         ):
             health.add_metric([state], count)
         yield health
+
+        runs = CounterMetricFamily(
+            "nightwatch_collection_runs",
+            "Collector runs by source and result",
+            labels=["source", "status"],
+        )
+        for name, status, count in session.execute(
+            select(Source.source_name, CollectionRun.status, func.count())
+            .join(Source, Source.id == CollectionRun.source_id)
+            .group_by(Source.source_name, CollectionRun.status)
+        ):
+            runs.add_metric([name, status], count)
+        yield runs
+
+        last_ok = GaugeMetricFamily(
+            "nightwatch_collector_last_success_timestamp_seconds",
+            "Unix time of each source's last successful run",
+            labels=["source"],
+        )
+        for name, finished in session.execute(
+            select(Source.source_name, func.max(CollectionRun.finished_at))
+            .join(Source, Source.id == CollectionRun.source_id)
+            .where(CollectionRun.status == "success")
+            .group_by(Source.source_name)
+        ):
+            if finished is not None:
+                stamp = finished if finished.tzinfo else finished.replace(tzinfo=UTC)
+                last_ok.add_metric([name], stamp.timestamp())
+        yield last_ok
 
 
 def install(app: FastAPI, factory: sessionmaker[Session]) -> CollectorRegistry:
