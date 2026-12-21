@@ -222,6 +222,52 @@ curl -s -X POST -H "X-API-Key: $NW_ADMIN_API_KEY" \
 | `GET /api/v1/records/{event_id}/analyses` | every attempt, with model, tokens and latency |
 | `GET /api/v1/ai/status` | whether a model is on, and why not |
 
+## Module 5: watchlists, alerts and integrations
+
+I can list the things I care about (an indicator, a domain, an IP range, or a malware family or
+actor) and get told once when something matching shows up with enough confidence. Alerts go to
+Slack, Discord, Telegram, email and Splunk, are de-duplicated and throttled, and retried when a
+channel fails. Indicators also leave through CSV/JSON export, a read-only TAXII 2.1 server and a
+MISP push that is a dry run unless I confirm it. Design notes are in
+[docs/module5-alerting.md](docs/module5-alerting.md).
+
+```mermaid
+flowchart LR
+    O[(observables<br/>+ scores)] --> M[Watchlist matcher<br/>value, domain, CIDR, entity]
+    W[(watchlists)] --> M
+    M --> A[(alerts<br/>one per pair)]
+    A --> D[(alert_deliveries<br/>throttle + retry)]
+    D --> S[Slack]
+    D --> DC[Discord]
+    D --> T[Telegram]
+    D --> E[Email]
+    D --> SP[Splunk HEC]
+    O --> X[CSV / JSON export]
+    O --> TX[TAXII 2.1 server]
+    O -->|dry run by default| MP[MISP push]
+```
+
+```bash
+# a watchlist that alerts Slack for anything on my domain with confidence 50+
+curl -s -X POST http://127.0.0.1:8001/api/v1/watchlists -H "X-API-Key: $NW_ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"my domain","min_confidence":50,"channels":["slack"],"entries":[{"match_type":"domain","value":"example.com"}]}'
+curl -s -X POST -H "X-API-Key: $NW_ADMIN_API_KEY" http://127.0.0.1:8001/api/v1/integrations/test/slack
+curl -s -H "X-API-Key: $NW_READ_API_KEY" "http://127.0.0.1:8001/api/v1/export/observables?format=csv" -o indicators.csv
+```
+
+| Endpoint | What it does |
+|---|---|
+| `GET/POST /api/v1/watchlists`, `PUT/DELETE /watchlists/{id}` | manage watchlists (admin to change) |
+| `GET /api/v1/alerts`, `/alerts/{id}` | alerts and their delivery status |
+| `POST /api/v1/alerts/evaluate` | match and deliver now (admin) |
+| `GET /api/v1/integrations/status`, `/runs` | which channels are set up, and recent pushes |
+| `POST /api/v1/integrations/test/{channel}` | send one labelled test message (admin) |
+| `GET /api/v1/export/observables` | CSV or JSON, demo data excluded unless asked |
+| `GET /taxii2/` | TAXII 2.1 discovery, collections and objects |
+| `POST /api/v1/integrations/misp/push` | dry run, or `confirm=true` to push (admin) |
+| `POST /api/v1/integrations/splunk/push` | send current indicators to HEC (admin) |
+
 ## Docker
 
 ```bash
