@@ -1,10 +1,48 @@
-# NIGHTWATCH AI - Module 1: OSINT & Public Threat Intelligence Collection Engine
+# NIGHTWATCH AI
 
-This is the collection layer for NIGHTWATCH AI. It pulls public threat intelligence from a set of
+NIGHTWATCH AI is an open-source threat intelligence platform I'm building. It starts with a collection layer. It pulls public threat intelligence from a set of
 sources, cleans it up into one schema, removes duplicates, keeps track of how dependable each
 source has been, and shows all of that on a dashboard that reads straight from the database.
 
 I tried to be honest about what is tested and what isn't, so please read "What I verified" below.
+
+## Roadmap
+
+- [x] Module 1: collection engine (sources, dedup, source reliability)
+- [x] Module 2: indicator extraction and enrichment, STIX export
+- [x] Module 3: correlation, confidence scoring, ATT&CK mapping
+- [x] Module 4: optional AI summaries (local Ollama by default)
+- [x] Module 5: watchlists, alerts, TAXII, MISP / Splunk push
+- [x] Module 6: read-only dashboard on its own port
+- [x] Prometheus + Grafana monitoring
+- [x] Helm chart (kind / k3d), with network policies and pod hardening
+- [x] CI/CD: tests, Trivy, chart check, ghcr.io images, kind smoke test
+- [x] Terraform for a k3s node on AWS (validated, never applied)
+- [x] Self-hosted LLM in Compose and in Helm
+- [ ] Run the whole thing on a real cluster and add the screenshots (`docs/screenshots/`)
+- [ ] Real authentication in front of the dashboard before exposing it beyond localhost
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    S1[CISA KEV / RSS / OTX / URLhaus / MISP / Telegram]
+  end
+  S1 --> W[Celery worker]
+  BT[Celery beat] --> R[(Redis)]
+  W <--> R
+  W --> PG[(PostgreSQL)]
+  W -->|alerts| CH[Slack / Discord / Telegram / email / Splunk]
+  API[FastAPI API] <--> PG
+  API --> OL[Ollama, optional]
+  DASH[nginx dashboard :8090] -->|GET /dashboard-api| API
+  PROM[Prometheus] -->|/metrics| API
+  PROM --> CE[celery-exporter] --> R
+  GR[Grafana] --> PROM
+```
+
+Deployment options: Docker Compose (default), Helm on kind/k3d/k3s, or Terraform for an AWS k3s node. Each has its own section below.
 
 ## What's in it
 
@@ -355,8 +393,7 @@ Only collect from sources you are permitted to access.
   expect to fix small things on first run.
 - `cisa.gov` and `isc.sans.edu` were blocked in my sandbox, so I used CISA's official GitHub mirror
   for the live demo. Both are in the default config.
-- Not built: auth beyond two API keys, schema migrations (tables are created with `create_all`;
-  add Alembic before changing models in production), and fuzzy dedup.
+- Not built: auth beyond two API keys and fuzzy dedup. (Alembic migrations exist since Module 3.)
 
 See `docs/ARCHITECTURE.md` for the design notes.
 
@@ -448,3 +485,13 @@ cd terraform && cp terraform.tfvars.example terraform.tfvars   # set allowed_cid
 terraform init && terraform plan && terraform apply
 terraform destroy
 ```
+
+
+## What I couldn't verify for the DevOps parts
+
+My sandbox has no Docker daemon, no cluster and no AWS account, so:
+
+- `helm lint`, `helm template` and a kubeconform schema check pass, but I never ran `helm install` on a real cluster.
+- `terraform fmt` and `terraform validate` pass, but I never ran `plan` or `apply`.
+- The Compose stack, the nginx dashboard image and the monitoring stack were never started. I only validated their YAML/JSON.
+- The image versions (Prometheus 2.55.1, Grafana 11.3.0, celery-exporter 0.10.10, ollama 0.6.8) and `trivy-action@0.28.0` are from memory and may need a bump on first run.

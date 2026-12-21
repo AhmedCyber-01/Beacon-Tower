@@ -25,6 +25,13 @@ helm lint helm/nightwatch
 helm template t helm/nightwatch --set ollama.enabled=true --set monitoring.enabled=true | kubeconform -strict -kubernetes-version 1.30.0 -summary
 ```
 
+## Local LLM and monitoring on Kubernetes
+```bash
+helm upgrade nightwatch helm/nightwatch -n nightwatch --set ollama.enabled=true     # pulls llama3.2:1b through a one-off Job
+helm upgrade nightwatch helm/nightwatch -n nightwatch --set monitoring.enabled=true # adds celery-exporter
+```
+The model server has no outbound network at all. The pull Job starts its own temporary server, writes the model into the shared volume and exits.
+
 ## Secrets
 Nothing secret is in `values.yaml`. On first install the chart generates random passwords and API keys into a Secret and keeps them on upgrades (it looks the Secret up). To use my own, I create a Secret with `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `NW_ADMIN_API_KEY`, `NW_READ_API_KEY`, `NW_DATABASE_URL`, `NW_REDIS_URL` and set `secrets.existingSecret`. Source and alert credentials (`NW_CRED_*`) go in separate Secrets I create by hand, and only the worker mounts them (the API gets its own LLM-key Secret), same split as in Compose.
 
