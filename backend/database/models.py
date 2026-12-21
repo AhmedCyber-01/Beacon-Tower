@@ -446,3 +446,100 @@ class AiAnalysis(Base):
     error: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class Watchlist(Base):
+    """Things I care about. A match above ``min_confidence`` raises an alert."""
+
+    __tablename__ = "watchlists"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    description: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    min_confidence: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Channel names to notify: slack, discord, telegram, email, splunk. Empty means record only.
+    channels: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+    entries: Mapped[list[WatchlistEntry]] = relationship(
+        back_populates="watchlist", cascade="all, delete-orphan"
+    )
+
+
+class WatchlistEntry(Base):
+    __tablename__ = "watchlist_entries"
+    __table_args__ = (UniqueConstraint("watchlist_id", "match_type", "value"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    watchlist_id: Mapped[int] = mapped_column(
+        ForeignKey("watchlists.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # value: exact indicator | domain: this domain and its subdomains | cidr: an IP range
+    # entity: a malware family, actor or campaign name (needs a 2+ source link)
+    match_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    value: Mapped[str] = mapped_column(String(300), nullable=False)
+
+    watchlist: Mapped[Watchlist] = relationship(back_populates="entries")
+
+
+class Alert(Base):
+    """One alert per (watchlist, indicator). Seeing it again updates it, it does not repeat."""
+
+    __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("watchlist_id", "observable_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    watchlist_id: Mapped[int] = mapped_column(
+        ForeignKey("watchlists.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    observable_id: Mapped[int] = mapped_column(
+        ForeignKey("observables.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    matched_on: Mapped[str] = mapped_column(String(400), nullable=False)
+    confidence: Mapped[int | None] = mapped_column(Integer)  # score when last notified
+    match_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    first_matched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    last_matched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    last_notified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    watchlist: Mapped[Watchlist] = relationship()
+    observable: Mapped[Observable] = relationship()
+    deliveries: Mapped[list[AlertDelivery]] = relationship(
+        back_populates="alert", cascade="all, delete-orphan"
+    )
+
+
+class AlertDelivery(Base):
+    __tablename__ = "alert_deliveries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    channel: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    # pending | sent | failed | throttled | gave_up
+    status: Mapped[str] = mapped_column(String(12), nullable=False, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    next_attempt_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+
+    alert: Mapped[Alert] = relationship(back_populates="deliveries")
+
+
+class IntegrationRun(Base):
+    """Outbound pushes (MISP, Splunk) and what happened, so I can see them later."""
+
+    __tablename__ = "integration_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(12), nullable=False)  # ok | error
+    item_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    detail: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    include_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
