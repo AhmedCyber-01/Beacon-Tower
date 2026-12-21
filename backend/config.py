@@ -73,6 +73,15 @@ class Settings(BaseSettings):
     extract_batch_size: int = 200
     enrich_batch_size: int = 25
 
+    # Module 3: scoring. Half-lives are in days and override the built-in table per type, for
+    # example NW_DECAY_HALF_LIFE_DAYS='{"ipv4": 7, "sha256": 365}'.
+    decay_half_life_days: dict[str, float] = {}
+    score_weights: dict[str, float] = {}  # any of reliability, corroboration, recency, enrichment
+    correlation_min_sources: int = 2
+    link_expiry_days: int = 90
+    rescore_interval_seconds: int = 6 * 3600
+    score_batch_size: int = 500
+
     # Limits
     connect_timeout: float = 10.0
     read_timeout: float = 20.0
