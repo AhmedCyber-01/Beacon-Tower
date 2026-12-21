@@ -17,14 +17,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.database.models import (
+    AttackMapping,
     Enrichment,
     Entity,
+    EntityLink,
     EntityMention,
     IntelligenceRecord,
     Observable,
     ObservableSighting,
 )
 from backend.processors.ioc_extractor import IocType
+from backend.scoring.attack import load_techniques
 from backend.security.sanitizer import clean_text, defang
 
 STIX_MEDIA_TYPE = "application/stix+json;version=2.1"
@@ -128,6 +131,8 @@ def build_bundle(
             "x_nightwatch_source_count": obs.source_count,
             **_enrichment_props(enrichments.get(obs.id, [])),
         }
+        if obs.confidence is not None:
+            extra["confidence"] = obs.confidence  # STIX defines confidence as 0-100
         if obs.obs_type == IocType.CVE.value:
             sid = stix_id("vulnerability", obs.value)
             objects.append(
@@ -174,13 +179,26 @@ def build_bundle(
             refs_by_event.setdefault(event_id, set()).add(ids_by_observable[observable_id])
 
     entity_ids: dict[int, str] = {}
-    if refs_by_event:
-        mentions = session.execute(
-            select(EntityMention.entity_id, EntityMention.event_id).where(
-                EntityMention.event_id.in_(list(refs_by_event))
+    links: list[EntityLink] = []
+    if ids_by_observable:
+        links = list(
+            session.scalars(
+                select(EntityLink).where(EntityLink.observable_id.in_(list(ids_by_observable)))
             )
-        ).all()
-        wanted_entities = {m[0] for m in mentions}
+        )
+    if refs_by_event or links:
+        mentions = (
+            session.execute(
+                select(EntityMention.entity_id, EntityMention.event_id).where(
+                    EntityMention.event_id.in_(list(refs_by_event))
+                )
+            ).all()
+            if refs_by_event
+            else []
+        )
+        wanted_entities = {m[0] for m in mentions} | {
+            link.entity_id for link in links if link.entity_id is not None
+        }
         for entity in session.scalars(select(Entity).where(Entity.id.in_(wanted_entities or {0}))):
             if entity.is_demo and not include_demo:
                 continue
@@ -192,6 +210,16 @@ def build_bundle(
                         id=sid,
                         name=_label(entity.name, entity.is_demo),
                         is_family=True,
+                        aliases=entity.aliases or None,
+                        **common,
+                    )
+                )
+            elif entity.kind == "campaign":
+                sid = stix_id("campaign", entity.name)
+                objects.append(
+                    stix2.Campaign(
+                        id=sid,
+                        name=_label(entity.name, entity.is_demo),
                         aliases=entity.aliases or None,
                         **common,
                     )
@@ -232,6 +260,10 @@ def build_bundle(
             )
             objects.append(report)
 
+    _add_relationships(
+        session, objects, identity.id, links, ids_by_observable, entity_ids, include_demo
+    )
+
     bundle = stix2.Bundle(objects=objects, allow_custom=True)
     return json.loads(bundle.serialize())
 
@@ -241,3 +273,129 @@ def _record_is_demo(session: Session, record: IntelligenceRecord) -> bool:
 
     source = session.get(Source, record.source_id)
     return bool(source and source.is_demo)
+
+
+def _relationship(
+    identity_id: str,
+    kind: str,
+    source_ref: str,
+    target_ref: str,
+    *,
+    start: datetime,
+    stop: datetime | None,
+    demo: bool,
+    confidence: int | None = None,
+    description: str = "",
+) -> stix2.Relationship:
+    props: dict[str, Any] = {}
+    if stop:
+        props["stop_time"] = stop
+    if confidence is not None:
+        props["confidence"] = confidence
+    if description:
+        props["description"] = description
+    return stix2.Relationship(
+        id=stix_id("relationship", f"{source_ref}|{kind}|{target_ref}"),
+        relationship_type=kind,
+        source_ref=source_ref,
+        target_ref=target_ref,
+        start_time=start,
+        **_common(identity_id, start, start, demo),
+        **props,
+    )
+
+
+def _add_relationships(
+    session: Session,
+    objects: list[Any],
+    identity_id: str,
+    links: list[EntityLink],
+    ids_by_observable: dict[int, str],
+    entity_ids: dict[int, str],
+    include_demo: bool,
+) -> None:
+    """Indicator -> malware/actor/campaign/CVE links (only where 2+ sources agreed) and ATT&CK."""
+    observables = {
+        o.id: o
+        for o in session.scalars(
+            select(Observable).where(Observable.id.in_(list(ids_by_observable) or [0]))
+        )
+    }
+    for link in links:
+        if link.is_demo and not include_demo:
+            continue
+        source_ref = ids_by_observable.get(link.observable_id)
+        if link.entity_id is not None:
+            target_ref = entity_ids.get(link.entity_id)
+            kind = "indicates"
+        else:
+            target_ref = ids_by_observable.get(link.target_observable_id or 0)
+            kind = "related-to"
+        if source_ref is None or target_ref is None:
+            continue
+        obs = observables.get(link.observable_id)
+        objects.append(
+            _relationship(
+                identity_id,
+                kind,
+                source_ref,
+                target_ref,
+                start=link.valid_from,
+                stop=link.valid_to,
+                demo=link.is_demo,
+                confidence=obs.confidence if obs else None,
+                description=f"Co-mentioned by {link.source_count} independent sources",
+            )
+        )
+    # ATT&CK: only techniques that a record reporting the indicator actually supports.
+    techniques = load_techniques()
+    indicator_ids = {
+        oid: sid for oid, sid in ids_by_observable.items() if sid.startswith("indicator--")
+    }
+    if not indicator_ids or not techniques:
+        return
+    pairs = session.execute(
+        select(ObservableSighting.observable_id, AttackMapping.technique_id)
+        .join(AttackMapping, AttackMapping.event_id == ObservableSighting.event_id)
+        .where(ObservableSighting.observable_id.in_(list(indicator_ids)))
+        .distinct()
+    ).all()
+    patterns: dict[str, str] = {}
+    for observable_id, technique_id in pairs:
+        technique = techniques.get(technique_id)
+        obs = observables.get(observable_id)
+        if technique is None or obs is None:
+            continue
+        if technique_id not in patterns:
+            patterns[technique_id] = stix_id("attack-pattern", technique_id)
+            objects.append(
+                stix2.AttackPattern(
+                    id=patterns[technique_id],
+                    name=technique.name,
+                    external_references=[
+                        {
+                            "source_name": "mitre-attack",
+                            "external_id": technique_id,
+                            "url": "https://attack.mitre.org/techniques/"
+                            + technique_id.replace(".", "/")
+                            + "/",
+                        }
+                    ],
+                    kill_chain_phases=[
+                        {"kill_chain_name": "mitre-attack", "phase_name": technique.tactic}
+                    ],
+                    **_common(identity_id, obs.first_seen, obs.last_seen, False),
+                )
+            )
+        objects.append(
+            _relationship(
+                identity_id,
+                "indicates",
+                indicator_ids[observable_id],
+                patterns[technique_id],
+                start=obs.first_seen,
+                stop=None,
+                demo=obs.is_demo,
+                description="A report of this indicator described the technique",
+            )
+        )
