@@ -82,7 +82,7 @@ services:
 
   worker:
     <<: *app
-    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "collect,maintenance,process,enrich", "--concurrency=4", "--loglevel=info"]
+    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "collect,maintenance,process,enrich,score", "--concurrency=4", "--loglevel=info"]
     environment:
       <<: [*storage, *policy, *source_secrets]
     networks: [backend, egress]

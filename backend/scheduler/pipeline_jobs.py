@@ -15,6 +15,8 @@ from backend.processors.observables import extract_pending
 from backend.scheduler.celery_app import celery_app
 from backend.scheduler.jobs import get_coordinator
 from backend.scheduler.locks import Coordinator
+from backend.scoring.runner import score_pending
+from backend.utils import utcnow
 
 log = logging.getLogger("nightwatch.pipeline")
 
@@ -67,6 +69,27 @@ def run_enrichment(
         coordinator.release_lock("enrich", token)
 
 
+def run_scoring(
+    session_factory: sessionmaker[Session], settings: Settings, coordinator: Coordinator
+) -> dict[str, Any]:
+    token = coordinator.acquire_lock("score", settings.task_time_limit + 60)
+    if token is None:
+        return {"status": "skipped", "detail": "another worker is scoring"}
+    try:
+        with session_factory() as session:
+            stats = score_pending(session, settings, utcnow())
+            session.commit()
+        return {
+            "status": "done",
+            "records_mapped": stats.records_mapped,
+            "attack_mappings": stats.attack_mappings,
+            "scored": stats.scored,
+            "links": stats.links,
+        }
+    finally:
+        coordinator.release_lock("score", token)
+
+
 @celery_app.task(name="nightwatch.extract_pending")
 def extract_pending_task() -> dict[str, Any]:
     return run_extraction(get_session_factory(), get_settings(), get_coordinator())
@@ -75,3 +98,8 @@ def extract_pending_task() -> dict[str, Any]:
 @celery_app.task(name="nightwatch.enrich_pending")
 def enrich_pending_task() -> dict[str, Any]:
     return run_enrichment(get_session_factory(), get_settings(), get_coordinator())
+
+
+@celery_app.task(name="nightwatch.score_pending")
+def score_pending_task() -> dict[str, Any]:
+    return run_scoring(get_session_factory(), get_settings(), get_coordinator())

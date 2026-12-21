@@ -59,6 +59,8 @@ def _summary(obs: Observable, sources: list[str]) -> dict:
         "sources": sources,
         "is_demo": obs.is_demo,
         "label": out.DEMO_NOTE if obs.is_demo else None,
+        "confidence": obs.confidence,
+        "scored_at": obs.scored_at,
     }
 
 
@@ -67,6 +69,8 @@ def list_observables(
     type: str | None = Query(None, pattern=TYPE_PATTERN),
     q: str | None = Query(None, max_length=200),
     min_sources: int = Query(1, ge=1, le=100),
+    min_confidence: int = Query(0, ge=0, le=100),
+    sort: str = Query("recent", pattern="^(recent|confidence)$"),
     include_demo: bool = True,
     since: datetime | None = None,
     limit: int = Query(50, ge=1, le=200),
@@ -78,18 +82,21 @@ def list_observables(
         filters.append(Observable.obs_type == type)
     if q:
         filters.append(Observable.value.icontains(q.strip().lower(), autoescape=True))
+    if min_confidence:
+        filters.append(Observable.confidence >= min_confidence)
     if not include_demo:
         filters.append(Observable.is_demo.is_(False))
     if since:
         filters.append(Observable.last_seen >= since)
+    order = (
+        [Observable.confidence.desc(), Observable.last_seen.desc(), Observable.id]
+        if sort == "confidence"
+        else [Observable.last_seen.desc(), Observable.id]
+    )
     total = session.scalar(select(func.count()).select_from(Observable).where(*filters))
     rows = list(
         session.scalars(
-            select(Observable)
-            .where(*filters)
-            .order_by(Observable.last_seen.desc(), Observable.id)
-            .limit(limit)
-            .offset(offset)
+            select(Observable).where(*filters).order_by(*order).limit(limit).offset(offset)
         )
     )
     sources = _sources_for(session, [o.id for o in rows])
@@ -136,7 +143,7 @@ def get_observable(observable_id: int, session: Session = Depends(get_session)) 
 
 @router.get("/entities", response_model=list[out.EntityOut])
 def list_entities(
-    kind: str | None = Query(None, pattern="^(malware|threat-actor)$"),
+    kind: str | None = Query(None, pattern="^(malware|threat-actor|campaign)$"),
     limit: int = Query(100, ge=1, le=500),
     session: Session = Depends(get_session),
 ) -> list[dict[str, Any]]:
@@ -185,9 +192,17 @@ def stix_bundle(
 def run_pipeline(request: Request) -> dict[str, Any]:
     """Queue extraction and enrichment now instead of waiting for the next beat tick."""
     try:
-        from backend.scheduler.pipeline_jobs import enrich_pending_task, extract_pending_task
+        from backend.scheduler.pipeline_jobs import (
+            enrich_pending_task,
+            extract_pending_task,
+            score_pending_task,
+        )
 
-        ids = [extract_pending_task.delay().id, enrich_pending_task.delay().id]
+        ids = [
+            extract_pending_task.delay().id,
+            enrich_pending_task.delay().id,
+            score_pending_task.delay().id,
+        ]
     except Exception as exc:  # broker unavailable
         raise HTTPException(503, f"could not queue the jobs ({type(exc).__name__})") from exc
     return {"status": "queued", "task_ids": ids}

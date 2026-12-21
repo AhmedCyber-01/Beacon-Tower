@@ -49,6 +49,8 @@ class ObservableOut(BaseModel):
     sources: list[str]
     is_demo: bool  # True means DEMO DATA
     label: str | None = None
+    confidence: int | None = None  # 0-100, see /observables/{id}/score for the working
+    scored_at: datetime | None = None
 
 
 class ObservableDetail(ObservableOut):
