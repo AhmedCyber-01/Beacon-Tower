@@ -359,3 +359,22 @@ Only collect from sources you are permitted to access.
   add Alembic before changing models in production), and fuzzy dedup.
 
 See `docs/ARCHITECTURE.md` for the design notes.
+
+
+## Module 6: dashboard
+
+I added a read-only dashboard (live feed, indicators, actors, graph, collector health). No login, own port.
+
+```mermaid
+flowchart LR
+  B[Browser] -->|GET :8090| N[nginx dashboard]
+  N -->|GET /dashboard-api only| A[FastAPI]
+  A --> D[(PostgreSQL)]
+```
+
+```bash
+docker compose up -d --build api dashboard
+# then open http://127.0.0.1:8090
+```
+
+Details and trade-offs are in [docs/module6-dashboard.md](docs/module6-dashboard.md).
