@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     cred_abuseipdb_api_key: SecretStr = SecretStr("")
     cred_nvd_api_key: SecretStr = SecretStr("")  # optional: only raises the NVD rate limit
     cred_anthropic_api_key: SecretStr = SecretStr("")
+    # Module 5 outbound credentials. Webhook URLs are secrets because the URL is the password.
+    cred_slack_webhook_url: SecretStr = SecretStr("")
+    cred_discord_webhook_url: SecretStr = SecretStr("")
+    cred_alert_telegram_bot_token: SecretStr = SecretStr("")
+    cred_smtp_password: SecretStr = SecretStr("")
+    cred_splunk_hec_token: SecretStr = SecretStr("")
+    cred_misp_push_api_key: SecretStr = SecretStr("")
     cred_openai_api_key: SecretStr = SecretStr("")
 
     # Module 2: enrichment. Looking up an indicator tells the provider what we are
@@ -94,6 +101,22 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 180.0  # CPU-only models are slow
     llm_max_input_chars: int = 6000
     llm_max_output_tokens: int = 400
+
+    # Module 5: alerts and integrations. A channel is on when its settings are filled in.
+    alert_telegram_chat_id: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_from: str = ""
+    smtp_to: str = ""  # comma separated
+    smtp_security: str = "starttls"  # starttls | ssl
+    splunk_hec_url: str = ""  # e.g. http://host.docker.internal:8088/services/collector/event
+    splunk_index: str = ""
+    misp_push_url: str = ""  # a MISP instance I own; push is write access
+    alert_max_per_hour: int = 20  # per channel
+    alert_renotify_hours: int = 24
+    alert_renotify_min_gain: int = 10  # a score must rise this much to alert again
+    alert_max_attempts: int = 3
 
     # Limits
     connect_timeout: float = 10.0
@@ -143,6 +166,12 @@ class Settings(BaseSettings):
             self.cred_nvd_api_key,
             self.cred_anthropic_api_key,
             self.cred_openai_api_key,
+            self.cred_slack_webhook_url,
+            self.cred_discord_webhook_url,
+            self.cred_alert_telegram_bot_token,
+            self.cred_smtp_password,
+            self.cred_splunk_hec_token,
+            self.cred_misp_push_api_key,
             self.onion_gateway_token,
         )
         return [s.get_secret_value() for s in secrets if s.get_secret_value()]
