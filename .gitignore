@@ -10,3 +10,6 @@
 __pycache__/
 celerybeat-schedule*
 venv/
+
+# local tooling
+.helm/

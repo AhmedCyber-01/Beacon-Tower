@@ -395,3 +395,27 @@ flowchart LR
   R[(Redis)] --> CE[celery-exporter] --> P
   P --> G[Grafana dashboard + alerts]
 ```
+
+
+## Kubernetes (Helm)
+
+The chart is in `helm/nightwatch/`. It runs on kind or k3d. Full walkthrough in [docs/kubernetes.md](docs/kubernetes.md).
+
+```bash
+kind create cluster --name nightwatch
+docker build -t nightwatch-collector:1.0 . && docker build -f docker/dashboard/Dockerfile -t nightwatch-dashboard:1.0 .
+kind load docker-image nightwatch-collector:1.0 nightwatch-dashboard:1.0 --name nightwatch
+helm install nightwatch helm/nightwatch -n nightwatch --create-namespace
+```
+
+```mermaid
+flowchart LR
+  D[dashboard] --> A[api]
+  A --> PG[(postgres)]
+  A --> R[(redis)]
+  W[worker] --> PG
+  W --> R
+  W -->|443 only| NET((internet))
+  B[beat] --> R
+  A -.optional.-> O[ollama]
+```
