@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from backend.api.ai_routes import router as ai_router
 from backend.api.dashboard_api import router as dashboard_router
 from backend.api.pipeline_routes import router as pipeline_router
 from backend.api.routes import router
@@ -112,5 +113,6 @@ def create_app(
     app.include_router(router)
     app.include_router(pipeline_router)
     app.include_router(scoring_router)
+    app.include_router(ai_router)
     app.include_router(dashboard_router)
     return app
