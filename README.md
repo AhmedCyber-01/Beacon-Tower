@@ -378,3 +378,20 @@ docker compose up -d --build api dashboard
 ```
 
 Details and trade-offs are in [docs/module6-dashboard.md](docs/module6-dashboard.md).
+
+
+## Monitoring
+
+I added Prometheus and Grafana behind a Compose profile (details in [docs/monitoring.md](docs/monitoring.md)).
+
+```bash
+docker compose --profile monitoring up -d --build
+# Prometheus http://127.0.0.1:9090   Grafana http://127.0.0.1:3000
+```
+
+```mermaid
+flowchart LR
+  API[FastAPI /metrics] --> P[Prometheus]
+  R[(Redis)] --> CE[celery-exporter] --> P
+  P --> G[Grafana dashboard + alerts]
+```
