@@ -1,0 +1,72 @@
+[
+  {
+    "source_name": "CISA Known Exploited Vulnerabilities",
+    "source_type": "cisa_kev",
+    "base_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+    "enabled": true,
+    "polling_interval": 3600,
+    "base_reliability": 0.9
+  },
+  {
+    "source_name": "CISA KEV (official GitHub mirror)",
+    "source_type": "cisa_kev",
+    "base_url": "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json",
+    "enabled": false,
+    "polling_interval": 3600,
+    "base_reliability": 0.9
+  },
+  {
+    "source_name": "CISA Cybersecurity Advisories (RSS)",
+    "source_type": "rss",
+    "base_url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+    "enabled": true,
+    "polling_interval": 3600,
+    "base_reliability": 0.9,
+    "options": {"tags": ["cisa-advisory"]}
+  },
+  {
+    "source_name": "CISA ICS Advisories (CSAF on GitHub)",
+    "source_type": "cisa_csaf",
+    "base_url": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/changes.csv",
+    "enabled": true,
+    "polling_interval": 21600,
+    "base_reliability": 0.9,
+    "options": {"initial_limit": 15, "max_per_run": 25}
+  },
+  {
+    "source_name": "SANS Internet Storm Center (RSS)",
+    "source_type": "rss",
+    "base_url": "https://isc.sans.edu/rssfeed_full.xml",
+    "enabled": true,
+    "polling_interval": 3600,
+    "base_reliability": 0.75,
+    "options": {"tags": ["sans-isc"]}
+  },
+  {
+    "source_name": "abuse.ch URLhaus",
+    "source_type": "urlhaus",
+    "base_url": "https://urlhaus-api.abuse.ch/v1",
+    "enabled": false,
+    "polling_interval": 900,
+    "base_reliability": 0.75,
+    "options": {"limit": 500}
+  },
+  {
+    "source_name": "AlienVault OTX",
+    "source_type": "otx",
+    "base_url": "https://otx.alienvault.com/api/v1",
+    "enabled": false,
+    "polling_interval": 3600,
+    "base_reliability": 0.6,
+    "options": {"lookback_days": 7}
+  },
+  {
+    "source_name": "Ransomware.live recent claims",
+    "source_type": "ransomware_live",
+    "base_url": "https://api.ransomware.live/v2/recentvictims",
+    "enabled": false,
+    "polling_interval": 3600,
+    "base_reliability": 0.4,
+    "options": {"terms_reviewed": false}
+  }
+]

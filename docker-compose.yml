@@ -1,0 +1,138 @@
+name: nightwatch
+
+x-app: &app
+  build: .
+  image: nightwatch-collector:1.0
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-storage: &storage
+  NW_DATABASE_URL: postgresql+psycopg://nightwatch:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/nightwatch
+  NW_REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+
+# Network policy and API keys. No source credentials in here.
+x-policy: &policy
+  NW_ADMIN_API_KEY: ${NW_ADMIN_API_KEY:-}
+  NW_READ_API_KEY: ${NW_READ_API_KEY:-}
+  NW_ALLOWED_DOMAINS: ${NW_ALLOWED_DOMAINS:-www.cisa.gov,raw.githubusercontent.com,otx.alienvault.com,urlhaus-api.abuse.ch,api.telegram.org,api.ransomware.live,isc.sans.edu,pypi.org}
+  NW_MISP_HOSTS: ${NW_MISP_HOSTS:-}
+  NW_PRIVATE_HOSTS: ${NW_PRIVATE_HOSTS:-}
+  NW_ALLOWED_PORTS: ${NW_ALLOWED_PORTS:-443}
+
+# Only the worker ever contacts sources, so only the worker gets their credentials.
+x-source-secrets: &source_secrets
+  NW_CRED_OTX_API_KEY: ${NW_CRED_OTX_API_KEY:-}
+  NW_CRED_URLHAUS_AUTH_KEY: ${NW_CRED_URLHAUS_AUTH_KEY:-}
+  NW_CRED_MISP_API_KEY: ${NW_CRED_MISP_API_KEY:-}
+  NW_CRED_TELEGRAM_BOT_TOKEN: ${NW_CRED_TELEGRAM_BOT_TOKEN:-}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nightwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: nightwatch
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nightwatch -d nightwatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}", "--appendonly", "yes"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes: [redisdata:/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    <<: *app
+    environment:
+      <<: [*storage, *policy]
+    ports: ["127.0.0.1:8001:8000"]  # localhost only; put TLS in front before exposing
+    networks: [backend, frontend]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "collect,maintenance", "--concurrency=4", "--loglevel=info"]
+    environment:
+      <<: [*storage, *policy, *source_secrets]
+    networks: [backend, egress]
+    depends_on:
+      api: {condition: service_healthy}
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "backend.scheduler.celery_app", "beat", "--schedule=/tmp/celerybeat-schedule", "--loglevel=info"]
+    environment:
+      <<: [*storage, *policy]
+    networks: [backend]
+    depends_on:
+      api: {condition: service_healthy}
+
+  # ---- Optional Tor path: docker compose --profile onion up -d ----------------
+  onion-worker:
+    <<: *app
+    profiles: [onion]
+    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "onion", "--concurrency=1", "--loglevel=info", "--hostname=onion@%h"]
+    environment:
+      <<: [*storage, *policy]
+      NW_ONION_ALLOWLIST: ${NW_ONION_ALLOWLIST:-}
+      NW_ONION_GATEWAY_TOKEN: ${NW_ONION_GATEWAY_TOKEN:-}
+    networks: [backend, gateway]  # no internet access
+    depends_on:
+      api: {condition: service_healthy}
+      onion-gateway: {condition: service_started}
+
+  onion-gateway:
+    <<: *app
+    profiles: [onion]
+    command: ["uvicorn", "backend.collectors.onion_gateway:create_app", "--factory", "--host", "0.0.0.0", "--port", "8100"]
+    environment:
+      NW_ONION_ALLOWLIST: ${NW_ONION_ALLOWLIST:-}
+      NW_ONION_GATEWAY_TOKEN: ${NW_ONION_GATEWAY_TOKEN:-}
+      NW_TOR_SOCKS_URL: socks5h://tor:9050
+    networks: [gateway, torlink]  # can reach only the worker and Tor
+    depends_on: [tor]
+
+  tor:
+    build: ./docker/tor
+    profiles: [onion]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [torlink, tor-egress]
+
+networks:
+  backend: {internal: true}
+  gateway: {internal: true}
+  torlink: {internal: true}
+  frontend: {}
+  egress: {}
+  tor-egress: {}
+
+volumes:
+  pgdata:
+  redisdata:

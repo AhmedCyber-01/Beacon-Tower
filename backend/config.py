@@ -1,0 +1,106 @@
+"""Runtime configuration, read from environment variables prefixed ``NW_``.
+
+Secrets only ever come from the environment. They are never written to the
+database, returned by the API or logged.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def csv_set(value: str) -> frozenset[str]:
+    """Turn ``"a.com, B.com"`` into ``{"a.com", "b.com"}``."""
+    return frozenset(part.strip().lower() for part in value.split(",") if part.strip())
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="NW_", env_file=".env", extra="ignore")
+
+    # Storage
+    database_url: str = "sqlite:///./nightwatch.db"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # API authentication. Empty keys mean "deny everything", never "allow all".
+    admin_api_key: SecretStr = SecretStr("")
+    read_api_key: SecretStr = SecretStr("")
+
+    # Network policy (operator controlled, cannot be widened through the API)
+    allowed_domains: str = (
+        "www.cisa.gov,raw.githubusercontent.com,otx.alienvault.com,"
+        "urlhaus-api.abuse.ch,api.telegram.org,api.ransomware.live,"
+        "isc.sans.edu,pypi.org"
+    )
+    misp_hosts: str = ""
+    private_hosts: str = ""  # hosts that may resolve to private addresses
+    http_hosts: str = ""  # hosts that may be contacted over plain HTTP
+    allow_loopback: bool = False  # tests and local demos only
+    allowed_ports: str = "443"
+    egress_proxy: str = ""
+    ca_bundle: str = ""
+    user_agent: str = "NightWatchAI-Collector/1.0 (defensive threat intelligence)"
+
+    # Hosts that each credential may be sent to
+    otx_hosts: str = "otx.alienvault.com"
+    urlhaus_hosts: str = "urlhaus-api.abuse.ch"
+    telegram_hosts: str = "api.telegram.org"
+
+    # Source credentials
+    cred_otx_api_key: SecretStr = SecretStr("")
+    cred_urlhaus_auth_key: SecretStr = SecretStr("")
+    cred_misp_api_key: SecretStr = SecretStr("")
+    cred_telegram_bot_token: SecretStr = SecretStr("")
+
+    # Limits
+    connect_timeout: float = 10.0
+    read_timeout: float = 20.0
+    total_timeout: float = 60.0
+    max_response_bytes: int = 15 * 1024 * 1024
+    max_redirects: int = 3
+    max_items_per_run: int = 20000
+    max_inline_wait_seconds: float = 120.0
+
+    # Scheduling and retries
+    max_retries: int = 4
+    retry_base_seconds: int = 30
+    retry_max_seconds: int = 3600
+    blocked_backoff_seconds: int = 6 * 3600
+    scheduler_tick_seconds: int = 60
+    task_soft_time_limit: int = 600
+    task_time_limit: int = 660
+
+    # Tor isolation
+    onion_allowlist: str = ""
+    onion_gateway_url: str = "http://onion-gateway:8100"
+    onion_gateway_token: SecretStr = SecretStr("")
+    tor_socks_url: str = "socks5h://tor:9050"
+
+    seed_sources_file: str = "data/sources.default.json"
+
+    @property
+    def allowed_domain_set(self) -> frozenset[str]:
+        return csv_set(self.allowed_domains) | csv_set(self.misp_hosts)
+
+    @property
+    def allowed_port_set(self) -> frozenset[int]:
+        return frozenset(int(p) for p in csv_set(self.allowed_ports))
+
+    def secret_values(self) -> list[str]:
+        """Every configured secret, used to scrub error messages."""
+        secrets = (
+            self.admin_api_key,
+            self.read_api_key,
+            self.cred_otx_api_key,
+            self.cred_urlhaus_auth_key,
+            self.cred_misp_api_key,
+            self.cred_telegram_bot_token,
+            self.onion_gateway_token,
+        )
+        return [s.get_secret_value() for s in secrets if s.get_secret_value()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

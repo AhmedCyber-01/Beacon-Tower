@@ -1,0 +1,250 @@
+{
+  "_notice": "SYNTHETIC DATA. Every organisation, indicator, CVE-style identifier and event here is invented for testing. Domains use .invalid/.example and IPs use documentation ranges.",
+  "sources": [
+    {
+      "source_name": "SYNTHETIC Advisory API",
+      "source_type": "cisa_kev",
+      "base_url": "https://samples.example.org/cisa_kev",
+      "base_reliability": 0.9,
+      "reliability_rating": 0.9,
+      "allowed_domains": [
+        "samples.example.org"
+      ]
+    },
+    {
+      "source_name": "SYNTHETIC Mirror API",
+      "source_type": "cisa_kev",
+      "base_url": "https://samples.example.org/cisa_kev",
+      "base_reliability": 0.6,
+      "reliability_rating": 0.6,
+      "allowed_domains": [
+        "samples.example.org"
+      ]
+    },
+    {
+      "source_name": "SYNTHETIC News Feed",
+      "source_type": "rss",
+      "base_url": "https://samples.example.org/rss",
+      "base_reliability": 0.6,
+      "reliability_rating": 0.6,
+      "allowed_domains": [
+        "samples.example.org"
+      ]
+    },
+    {
+      "source_name": "SYNTHETIC Web Advisory",
+      "source_type": "web_page",
+      "base_url": "https://samples.example.org/web_page",
+      "base_reliability": 0.5,
+      "reliability_rating": 0.5,
+      "allowed_domains": [
+        "samples.example.org"
+      ]
+    },
+    {
+      "source_name": "SYNTHETIC Channel",
+      "source_type": "telegram_bot",
+      "base_url": "https://samples.example.org/telegram_bot",
+      "base_reliability": 0.3,
+      "reliability_rating": 0.3,
+      "allowed_domains": [
+        "samples.example.org"
+      ]
+    }
+  ],
+  "raw_inputs": [
+    {
+      "source_name": "SYNTHETIC Advisory API",
+      "format": "json",
+      "source_url": "https://samples.example.org/advisories/1",
+      "payload": {
+        "id": "SYN-ADV-0001",
+        "title": "SYNTHETIC: Authentication bypass in ExampleGateway",
+        "summary": "An invented flaw used to test the pipeline.",
+        "details": "SYN-CVE-0001 affects ExampleGateway 4.x. Upgrade to 4.9.9. Observed test indicator: 198[.]51[.]100[.]23",
+        "published": "2026-11-20T08:00:00Z",
+        "tags": [
+          "synthetic",
+          "advisory"
+        ]
+      }
+    },
+    {
+      "source_name": "SYNTHETIC Advisory API",
+      "format": "json",
+      "source_url": "https://samples.example.org/advisories/2",
+      "payload": {
+        "id": "SYN-ADV-0002",
+        "title": "SYNTHETIC: Phishing kit targets Example Logistics",
+        "summary": "Invented phishing campaign.",
+        "details": "Landing page hxxps://login[.]example-logistics[.]invalid/verify",
+        "published": "2026-11-22T12:30:00Z",
+        "tags": [
+          "synthetic",
+          "phishing"
+        ]
+      }
+    },
+    {
+      "source_name": "SYNTHETIC Mirror API",
+      "format": "json",
+      "source_url": "https://samples.example.org/mirror/77",
+      "payload": {
+        "id": "MIRROR-77",
+        "title": "SYNTHETIC: Authentication bypass in ExampleGateway",
+        "summary": "An invented flaw used to test the pipeline.",
+        "details": "SYN-CVE-0001 affects ExampleGateway 4.x. Upgrade to 4.9.9. Observed test indicator: 198[.]51[.]100[.]23",
+        "published": "2026-11-20T08:00:00Z",
+        "tags": [
+          "synthetic",
+          "advisory"
+        ]
+      }
+    },
+    {
+      "source_name": "SYNTHETIC News Feed",
+      "format": "rss",
+      "source_url": "https://samples.example.org/feed.xml",
+      "payload": "<rss version='2.0'><channel><title>S</title><item><guid>syn-news-1</guid><title>SYNTHETIC: Loader malware seen in test lab</title><link>https://samples.example.org/news/1</link><description>&lt;p&gt;An invented loader contacts c2[.]synthetic[.]invalid.&lt;/p&gt;</description><pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate><category>synthetic</category></item></channel></rss>"
+    },
+    {
+      "source_name": "SYNTHETIC Web Advisory",
+      "format": "html",
+      "source_url": "https://samples.example.org/page",
+      "tags": [
+        "synthetic"
+      ],
+      "payload": "<html><head><title>SYNTHETIC: Example Water notice</title></head><body><script>alert('never runs')</script><p>Invented notice about unusual logins.</p></body></html>"
+    },
+    {
+      "source_name": "SYNTHETIC Channel",
+      "format": "text",
+      "source_url": "https://samples.example.org/channel/5",
+      "tags": [
+        "synthetic",
+        "unverified"
+      ],
+      "payload": "SYNTHETIC unverified claim: group 'ExampleCrew' lists Example Health Ltd.\nNo evidence has been provided."
+    }
+  ],
+  "normalised_records": [
+    {
+      "event_id": "f7514297-ddb0-57ae-b3d3-1062aecd8754",
+      "source_id": 1,
+      "source_name": "SYNTHETIC Advisory API",
+      "title": "SYNTHETIC: Authentication bypass in ExampleGateway",
+      "description": "An invented flaw used to test the pipeline.",
+      "content": "SYN-CVE-0001 affects ExampleGateway 4.x. Upgrade to 4.9.9. Observed test indicator: 198[.]51[.]100[.]23",
+      "published_at": "2026-11-20T08:00:00+00:00",
+      "collected_at": "2026-12-01T00:00:00+00:00",
+      "source_url": "https://samples.example.org/advisories/1",
+      "content_hash": "8b4f4e5382c254ce11d82d62220b91ef5855c7b240f7335c09106055bef05b8b",
+      "content_type": "json",
+      "tags": [
+        "synthetic",
+        "advisory"
+      ],
+      "extraction_status": "complete",
+      "duplicate_of": null,
+      "claim_status": "unverified"
+    },
+    {
+      "event_id": "715fbd3a-036f-5686-8c78-61625b312500",
+      "source_id": 1,
+      "source_name": "SYNTHETIC Advisory API",
+      "title": "SYNTHETIC: Phishing kit targets Example Logistics",
+      "description": "Invented phishing campaign.",
+      "content": "Landing page hxxps://login[.]example-logistics[.]invalid/verify",
+      "published_at": "2026-11-22T12:30:00+00:00",
+      "collected_at": "2026-12-01T00:00:00+00:00",
+      "source_url": "https://samples.example.org/advisories/2",
+      "content_hash": "e82894624473b905ef37d76d7e6b67d9e198d71c926341d314f697d26671037a",
+      "content_type": "json",
+      "tags": [
+        "synthetic",
+        "phishing"
+      ],
+      "extraction_status": "complete",
+      "duplicate_of": null,
+      "claim_status": "unverified"
+    },
+    {
+      "event_id": "05462204-040b-50ba-93bc-151b447c51c0",
+      "source_id": 2,
+      "source_name": "SYNTHETIC Mirror API",
+      "title": "SYNTHETIC: Authentication bypass in ExampleGateway",
+      "description": "An invented flaw used to test the pipeline.",
+      "content": "SYN-CVE-0001 affects ExampleGateway 4.x. Upgrade to 4.9.9. Observed test indicator: 198[.]51[.]100[.]23",
+      "published_at": "2026-11-20T08:00:00+00:00",
+      "collected_at": "2026-12-01T00:00:00+00:00",
+      "source_url": "https://samples.example.org/mirror/77",
+      "content_hash": "8b4f4e5382c254ce11d82d62220b91ef5855c7b240f7335c09106055bef05b8b",
+      "content_type": "json",
+      "tags": [
+        "synthetic",
+        "advisory"
+      ],
+      "extraction_status": "complete",
+      "duplicate_of": "f7514297-ddb0-57ae-b3d3-1062aecd8754",
+      "claim_status": "unverified"
+    },
+    {
+      "event_id": "cad6042c-6c23-5994-ac3a-7b2f84d133c7",
+      "source_id": 3,
+      "source_name": "SYNTHETIC News Feed",
+      "title": "SYNTHETIC: Loader malware seen in test lab",
+      "description": "An invented loader contacts c2[.]synthetic[.]invalid.",
+      "content": "An invented loader contacts c2[.]synthetic[.]invalid.",
+      "published_at": "2026-11-23T09:00:00+00:00",
+      "collected_at": "2026-12-01T00:00:00+00:00",
+      "source_url": "https://samples.example.org/news/1",
+      "content_hash": "662bd52d56442ea2e8d38b9a3e4388ba52963d38083543c47931b9d925a61c86",
+      "content_type": "rss",
+      "tags": [
+        "synthetic"
+      ],
+      "extraction_status": "partial",
+      "duplicate_of": null,
+      "claim_status": "unverified"
+    },
+    {
+      "event_id": "dbc424db-a127-5af7-9b4a-6d58e6c8f257",
+      "source_id": 4,
+      "source_name": "SYNTHETIC Web Advisory",
+      "title": "SYNTHETIC: Example Water notice",
+      "description": "Invented notice about unusual logins.",
+      "content": "Invented notice about unusual logins.",
+      "published_at": null,
+      "collected_at": "2026-12-01T00:00:00+00:00",
+      "source_url": "https://samples.example.org/page",
+      "content_hash": "b48dd18a2c45e2909b7109e4c5a34d54c726799543b71f4fddc7ba9f8ba7f8b5",
+      "content_type": "html",
+      "tags": [
+        "synthetic"
+      ],
+      "extraction_status": "partial",
+      "duplicate_of": null,
+      "claim_status": "unverified"
+    },
+    {
+      "event_id": "c898d402-9373-5093-8b29-1b2d2e7e7fcd",
+      "source_id": 5,
+      "source_name": "SYNTHETIC Channel",
+      "title": "SYNTHETIC unverified claim: group 'ExampleCrew' lists Example Health Ltd.",
+      "description": "SYNTHETIC unverified claim: group 'ExampleCrew' lists Example Health Ltd. No evidence has been provided.",
+      "content": "SYNTHETIC unverified claim: group 'ExampleCrew' lists Example Health Ltd.\nNo evidence has been provided.",
+      "published_at": null,
+      "collected_at": "2026-12-01T00:00:00+00:00",
+      "source_url": "https://samples.example.org/channel/5",
+      "content_hash": "38a685c07e777af5727cc6d5155d2b6fddfc14926bfe55a1ddc958ae41ccde1b",
+      "content_type": "text",
+      "tags": [
+        "synthetic",
+        "unverified"
+      ],
+      "extraction_status": "partial",
+      "duplicate_of": null,
+      "claim_status": "unverified"
+    }
+  ]
+}

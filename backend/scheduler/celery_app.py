@@ -1,0 +1,57 @@
+"""Celery application. Redis is both broker and result backend.
+
+Workers:  celery -A backend.scheduler.celery_app worker -Q collect,maintenance
+Onion:    celery -A backend.scheduler.celery_app worker -Q onion
+Beat:     celery -A backend.scheduler.celery_app beat
+"""
+from __future__ import annotations
+
+from celery import Celery
+from celery.signals import worker_ready
+
+from backend.config import get_settings
+
+settings = get_settings()
+
+celery_app = Celery(
+    "nightwatch",
+    broker=settings.redis_url,
+    backend=settings.redis_url,
+    include=["backend.scheduler.jobs"],
+)
+celery_app.conf.update(
+    task_serializer="json",
+    result_serializer="json",
+    accept_content=["json"],  # never unpickle anything
+    timezone="UTC",
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
+    task_soft_time_limit=settings.task_soft_time_limit,
+    task_time_limit=settings.task_time_limit,
+    task_default_queue="collect",
+    task_routes={
+        "nightwatch.dispatch_due_sources": {"queue": "maintenance"},
+        "nightwatch.maintenance": {"queue": "maintenance"},
+    },
+    result_expires=86400,
+    # Must exceed the longest retry countdown or Redis re-delivers the task early.
+    broker_transport_options={"visibility_timeout": settings.retry_max_seconds * 2},
+    broker_connection_retry_on_startup=True,
+    task_publish_retry_policy={"max_retries": 2, "interval_start": 0, "interval_max": 1},
+    beat_schedule={
+        "dispatch-due-sources": {
+            "task": "nightwatch.dispatch_due_sources",
+            "schedule": float(settings.scheduler_tick_seconds),
+            "options": {"expires": settings.scheduler_tick_seconds},
+        },
+        "maintenance": {"task": "nightwatch.maintenance", "schedule": 900.0},
+    },
+)
+
+
+@worker_ready.connect
+def _prepare_database(**_kwargs) -> None:
+    from backend.database.db import init_db
+
+    init_db()

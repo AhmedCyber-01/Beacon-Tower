@@ -1,1 +1,167 @@
-# nightwatch-ai
+# NIGHTWATCH AI - Module 1: OSINT & Public Threat Intelligence Collection Engine
+
+This is the collection layer for NIGHTWATCH AI. It pulls public threat intelligence from a set of
+sources, cleans it up into one schema, removes duplicates, keeps track of how dependable each
+source has been, and shows all of that on a dashboard that reads straight from the database.
+
+I tried to be honest about what is tested and what isn't, so please read "What I verified" below.
+
+## What's in it
+
+| Area | Where |
+|---|---|
+| Source config records (name, type, base_url, enabled, polling_interval, authentication_method, last_successful_run, reliability_rating) | `backend/database/models.py` (`Source`) |
+| Collectors: MISP, OTX, URLhaus, Telegram Bot API, ransomware.live | `backend/collectors/api_collector.py` |
+| Collectors: CISA KEV + CISA CSAF advisories | `backend/collectors/advisory_collector.py` |
+| Collectors: RSS/Atom feeds + public web pages (robots.txt honoured) | `backend/collectors/rss_collector.py` |
+| Tor onion collector + isolated gateway | `backend/collectors/onion_collector.py`, `onion_gateway.py` |
+| Safe HTTP client (allowlist, SSRF checks, size/time limits) | `backend/security/` |
+| Normalisation, validation, dedup, reliability | `backend/processors/` |
+| Celery app, tasks, Redis locks | `backend/scheduler/` |
+| Run-one-job logic, source service, dashboard stats | `backend/services/` |
+| REST API | `backend/api/`, `backend/main.py` |
+| Dashboard (plain HTML/JS, no framework) | `backend/dashboard/` |
+| Tests (190) | `backend/tests/` |
+| Docker | `Dockerfile`, `docker-compose.yml`, `docker/tor/` |
+| Synthetic sample records | `data/sample_intelligence.json` |
+| Helper scripts | `scripts/` |
+
+## Run it in VS Code (no Docker)
+
+You need Python 3.12+ (I used 3.13). Redis is only needed for Celery workers; the tests and demo
+scripts do not need it.
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest                      # 189 pass; 1 live test is skipped unless NW_LIVE_TESTS=1
+```
+
+Start the API and dashboard (SQLite file database, created automatically):
+
+```bash
+cp .env.example .env        # then set NW_ADMIN_API_KEY and NW_READ_API_KEY to long random strings
+uvicorn backend.main:create_app --factory --reload
+```
+
+Open http://127.0.0.1:8000/dashboard and paste your read or admin key. API docs are at `/docs`.
+The default sources (CISA KEV, CISA advisories RSS, CISA ICS CSAF, SANS ISC) are seeded on first start.
+Sources that need a key (URLhaus, OTX) or a terms review (ransomware.live) start disabled.
+
+Load the synthetic sample data so the dashboard has something to show:
+
+```bash
+python -m scripts.load_samples
+```
+
+### Running real collection with Celery
+
+You need a Redis server (Docker, WSL, or a Linux/macOS install). Set `NW_REDIS_URL` in `.env`, then in two terminals:
+
+```bash
+celery -A backend.scheduler.celery_app worker -Q collect,maintenance --loglevel=info
+celery -A backend.scheduler.celery_app beat --loglevel=info
+```
+
+On Windows add `--pool=solo` to the worker command. Beat checks every minute which enabled
+sources are due. You can also press "Run now" on the dashboard (admin key needed).
+
+### Prove the acceptance criteria on real data
+
+```bash
+python -m scripts.acceptance_demo    # 3 integrations, schema, dedup, attribution, outage + retry, stats
+python -m scripts.live_check         # tries every public source you can reach
+```
+
+## Docker
+
+```bash
+cp .env.example .env     # fill in POSTGRES_PASSWORD, REDIS_PASSWORD and the API keys
+docker compose up -d --build
+docker compose --profile onion up -d    # optional: Tor path
+```
+
+Dashboard: http://127.0.0.1:8000/dashboard. The compose file runs Postgres, Redis, the API, a worker
+and beat. The `backend` network is internal (no internet); only the worker can reach out.
+Services that do not contact sources are given blank source credentials.
+
+## Credentials
+
+Secrets only come from environment variables, never from the database or the API:
+
+| Variable | For |
+|---|---|
+| `NW_CRED_URLHAUS_AUTH_KEY` | abuse.ch URLhaus (free key from abuse.ch) |
+| `NW_CRED_OTX_API_KEY` | AlienVault OTX |
+| `NW_CRED_MISP_API_KEY` + `NW_MISP_HOSTS` | your MISP instance |
+| `NW_CRED_TELEGRAM_BOT_TOKEN` | a bot that your channel owners added to their channel |
+
+Each credential is only ever sent to the host listed for it (`NW_OTX_HOSTS`, `NW_URLHAUS_HOSTS`, ...).
+
+Enable a source with the API, for example:
+
+```bash
+curl -X PATCH http://127.0.0.1:8000/api/v1/sources/6 -H "X-API-Key: $NW_ADMIN_API_KEY" \
+     -H "Content-Type: application/json" -d '{"enabled": true}'
+```
+
+## API (all under `/api/v1`, header `X-API-Key`)
+
+| Method | Path | Role |
+|---|---|---|
+| GET | `/sources`, `/sources/{id}`, `/source-types` | reader |
+| POST / PATCH | `/sources`, `/sources/{id}` | admin |
+| POST | `/sources/{id}/collect` | admin |
+| GET | `/sources/{id}/reliability` | reader |
+| GET | `/records`, `/records/{id}` (with attribution) | reader |
+| GET | `/records/{id}/raw` (download only) | admin |
+| POST | `/records/{id}/reviews` (analyst verdict) | admin |
+| GET | `/runs`, `/errors`, `/dashboard/summary` | reader |
+
+## How the main pieces behave
+
+**Safety.** Every request goes through one client: exact-host allowlist, https only (unless the
+operator lists a host), port allowlist, DNS answers checked for private/loopback/metadata addresses
+and the checked IP is the one connected to, redirects re-validated, secrets dropped on cross-origin
+redirects, compressed-size bombs capped, binary content refused. A 401/403/429 or a CAPTCHA page
+stops collection and puts the source into a cool-down. Nothing bypasses these. Collected text is
+reduced to plain text, indicators are defanged, and URLs from feeds are never fetched.
+Downloaded files, attachments and scripts are never opened.
+
+**Dedup.** Same source + same id + same content = "unchanged". Same id, changed content = new
+revision (old raw kept). Different item with identical normalised text = kept as a duplicate linked
+to the first one, so you can still see every source that reported it. This is exact matching, not
+paraphrase detection.
+
+**Cursors.** A source's cursor moves in the same database transaction as the stored records, so a
+crash can't skip data. OTX/MISP resume from the page they stopped at.
+
+**Reliability vs truth.** `reliability_rating` describes the *source* (analyst-confirmed share,
+availability, originality, freshness over 30 days, falling back to your baseline until there's
+data). `claim_status` on a record is the truth of *that claim* and only an analyst review changes it.
+Ransomware leak-site listings are stored as "unverified claims" and the leak-site links are never visited.
+
+**Tor.** Workers never open Tor. The onion collector asks a separate gateway container that holds
+no database or Redis credentials, only an onion allowlist, a shared token and the SOCKS address
+(`socks5h`, so names resolve inside Tor). Onion sources need `terms_reviewed` and an `authorization_ref`.
+Only collect from sources you are permitted to access.
+
+## What I verified (and what I couldn't)
+
+- 189 tests pass on SQLite and on PostgreSQL 16, including a real Celery worker + real Redis
+  that retries a 503 with backoff, and a fake SOCKS5 server for the onion path.
+- Live run on real public data: CISA KEV (1,810 entries), CISA ICS CSAF advisories and an RSS feed
+  were collected, normalised, deduplicated and attributed; an injected outage was recovered by retry.
+- **Not tested live:** URLhaus, OTX, MISP, Telegram and ransomware.live (they need keys or weren't
+  reachable from my sandbox). They're tested against synthetic responses I shaped from their docs,
+  so check the response fields against your real account first (`python -m scripts.live_check`).
+  URLhaus now needs an Auth-Key; ransomware.live's free API is personal-use only, so read its terms.
+- **Not tested:** `docker compose` could not be run here (no image pulls). I read it carefully but
+  expect to fix small things on first run.
+- `cisa.gov` and `isc.sans.edu` were blocked in my sandbox, so I used CISA's official GitHub mirror
+  for the live demo. Both are in the default config.
+- Not built: auth beyond two API keys, schema migrations (tables are created with `create_all`;
+  add Alembic before changing models in production), and fuzzy dedup.
+
+See `docs/ARCHITECTURE.md` for the design notes.
