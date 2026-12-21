@@ -1,0 +1,30 @@
+groups:
+  - name: nightwatch
+    rules:
+      - alert: CeleryWorkerDown
+        expr: sum(celery_worker_up) == 0 or absent(celery_worker_up)
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: No Celery worker is reporting
+          description: The exporter sees no live worker for 2 minutes, so nothing is being collected or scored.
+      - alert: CeleryTaskFailureRateHigh
+        expr: |
+          sum(increase(celery_task_failed_total[15m]))
+            / clamp_min(sum(increase(celery_task_succeeded_total[15m])) + sum(increase(celery_task_failed_total[15m])), 1) > 0.25
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: More than 25% of Celery tasks failed in the last 15 minutes
+      - alert: NightwatchApiDown
+        expr: up{job="nightwatch-api"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Prometheus cannot scrape the API
+      - alert: CollectorStale
+        expr: time() - nightwatch_collector_last_success_timestamp_seconds > 6 * 3600
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.source }} has not had a successful run for 6 hours"

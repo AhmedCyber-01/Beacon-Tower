@@ -145,6 +145,54 @@ services:
   # ---- Optional local model: docker compose --profile llm up -d ---------------
   # The pull step is the only part that touches the internet. The model server itself sits on
   # the internal network, so report text sent to it can not leave this machine.
+  celery-exporter:
+    image: ${CELERY_EXPORTER_IMAGE:-danihodovic/celery-exporter:0.10.10}
+    restart: unless-stopped
+    command: ["--port=9808", "--enable-events"]
+    environment:
+      CE_BROKER_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+    profiles: [monitoring]
+    networks: [backend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      redis: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    profiles: [monitoring]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    ports: ["127.0.0.1:${NW_PROMETHEUS_PORT:-9090}:9090"]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    networks: [backend, frontend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    restart: unless-stopped
+    profiles: [monitoring]
+    ports: ["127.0.0.1:${NW_GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    networks: [backend, frontend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [prometheus]
+
   ollama-pull:
     image: ollama/ollama:0.6.8
     profiles: [llm]
@@ -222,5 +270,7 @@ networks:
 
 volumes:
   pgdata:
+  promdata:
+  grafanadata:
   redisdata:
   ollama:

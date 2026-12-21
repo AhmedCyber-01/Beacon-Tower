@@ -1,0 +1,29 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: nightwatch
+    folder: NIGHTWATCH
+    interval: 1m
+    rules:
+      - uid: nw-worker-down
+        title: Celery worker down
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: No Celery worker is reporting, so collection and scoring have stopped.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: nw-prometheus
+            model: {refId: A, expr: "sum(celery_worker_up)", instant: true}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
