@@ -182,6 +182,46 @@ python -m scripts.load_demo_iocs          # DEMO DATA
 curl -s -H "X-API-Key: $NW_READ_API_KEY" "http://127.0.0.1:8001/api/v1/observables?sort=confidence" | python -m json.tool | head -30
 ```
 
+## Module 4: AI analysis (optional)
+
+An optional layer that asks a model to summarise a collected report or suggest ATT&CK techniques.
+It works with Ollama (local, nothing leaves my machine), Claude or OpenAI behind one small
+interface. The report is treated as hostile text: wrapped in random markers, labelled as data,
+and the reply must be valid JSON that passes a schema before anything is stored. Technique
+suggestions are kept only if the quoted evidence really appears in the report. If the model is
+off, down or answers badly, the endpoint returns a plain extract with `degraded: true`. Design
+notes and limits are in [docs/module4-ai.md](docs/module4-ai.md).
+
+```mermaid
+flowchart LR
+    REC[(intelligence_records)] --> P[Prompt builder<br/>random markers,<br/>text is data]
+    P --> LLM{{Provider}}
+    LLM -->|local| OL[Ollama<br/>internal network]
+    LLM -.->|only if allowed| EXT[Claude / OpenAI]
+    OL --> V[Parse JSON<br/>+ schema check<br/>+ evidence check]
+    EXT --> V
+    V -->|ok| DB[(ai_analyses<br/>model, tokens, latency,<br/>input hash)]
+    V -->|invalid / error / off| FB[Extractive fallback<br/>degraded: true]
+    FB --> DB
+    DB --> API[/POST /api/v1/records/id/summary/]
+```
+
+Run it with the local model (the first start downloads about 1.3 GB):
+
+```bash
+# in .env: NW_LLM_PROVIDER=ollama   (NW_LLM_MODEL defaults to llama3.2:1b)
+docker compose --profile llm up -d --build
+curl -s -X POST -H "X-API-Key: $NW_ADMIN_API_KEY" \
+  http://127.0.0.1:8001/api/v1/records/<event_id>/summary | python -m json.tool
+```
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/v1/records/{event_id}/summary` | summary of one record (admin key; `?refresh=true` forces a new call) |
+| `POST /api/v1/records/{event_id}/attack-suggestions` | verified technique suggestions, not applied automatically |
+| `GET /api/v1/records/{event_id}/analyses` | every attempt, with model, tokens and latency |
+| `GET /api/v1/ai/status` | whether a model is on, and why not |
+
 ## Docker
 
 ```bash
