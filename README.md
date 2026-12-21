@@ -136,6 +136,52 @@ ruff check . && black --check . && mypy backend scripts
 
 Every log line is JSON with a correlation id (send `X-Request-ID` to choose it).
 
+## Module 3: correlation and risk scoring
+
+This gives every indicator a 0 to 100 confidence score and keeps the working for it. The score
+comes from how reliable the sources are (Admiralty letters A to F), how many independent sources
+reported it, how recently, and what enrichment said, with CVEs getting a bonus for CISA KEV and
+EPSS. Scores decay with a half-life per indicator type. Indicators are linked to malware, actors,
+campaigns and CVEs only when two independent sources agree, and records are mapped to MITRE ATT&CK
+techniques with the matching text stored as evidence. Design notes and limits are in
+[docs/module3-scoring.md](docs/module3-scoring.md).
+
+```mermaid
+flowchart LR
+    R[(intelligence_records)] -->|attack_revision| T[ATT&CK mapper<br/>id or phrase match]
+    T --> M[(attack_mappings<br/>with snippets)]
+    O[(observables<br/>+ sightings)] --> L[Correlator<br/>2+ independent sources]
+    EN[(entities)] --> L
+    L --> K[(entity_links<br/>valid_from / valid_to)]
+    O --> SC[Scoring engine<br/>reliability, corroboration,<br/>recency, enrichment]
+    G[Source grades A-F] --> SC
+    N[(enrichments<br/>KEV, EPSS, AbuseIPDB, VT)] --> SC
+    SC --> B[(score_breakdowns)]
+    SC --> O
+    B --> API[/api/v1/observables/id/score/]
+```
+
+New endpoints:
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /api/v1/observables/{id}/score` | the score, each part with weight and points, and history |
+| `GET /api/v1/observables/{id}/links` | linked malware, actors, campaigns and CVEs, with evidence |
+| `GET /api/v1/observables/{id}/attack` | ATT&CK techniques with the snippet that supports each |
+| `GET /api/v1/attack/techniques` | techniques seen, with record counts |
+| `GET /api/v1/entities/{id}` | one actor, family or campaign with its linked indicators |
+| `GET /api/v1/source-grades`, `PUT /api/v1/sources/{id}/grade` | read or set the A to F letter (admin to set) |
+| `GET /api/v1/observables?sort=confidence&min_confidence=60` | the list, ranked by score |
+
+Settings (all optional): `NW_DECAY_HALF_LIFE_DAYS` (JSON), `NW_SCORE_WEIGHTS` (JSON),
+`NW_CORRELATION_MIN_SOURCES`, `NW_LINK_EXPIRY_DAYS`, `NW_RESCORE_INTERVAL_SECONDS`.
+
+```bash
+alembic upgrade head
+python -m scripts.load_demo_iocs          # DEMO DATA
+curl -s -H "X-API-Key: $NW_READ_API_KEY" "http://127.0.0.1:8001/api/v1/observables?sort=confidence" | python -m json.tool | head -30
+```
+
 ## Docker
 
 ```bash

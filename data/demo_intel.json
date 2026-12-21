@@ -49,6 +49,15 @@
         "synthetic"
       ],
       "payload": "SYNTHETIC: Ransomware note mentions LockBit\nWallet 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2 and sample hash 5d41402abc4b2a76b9719d911017c592. Also CVE-2021-44228."
+    },
+    {
+      "source_name": "SYNTHETIC Intel Feed B",
+      "format": "text",
+      "source_url": "https://samples.example.org/feed-b/3",
+      "tags": [
+        "synthetic"
+      ],
+      "payload": "SYNTHETIC: Emotet spearphishing wave continues\nA second look at the Emotet loader: spearphishing emails carry a malicious attachment, then a second-stage payload is fetched from 198.51.100.23. Tracked as CVE-2024-3400 exploitation in some cases."
     }
   ]
 }
