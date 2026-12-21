@@ -4,9 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  HELM_VERSION: v3.16.3
 
 jobs:
   test:
@@ -33,15 +37,97 @@ jobs:
           alembic check
       - run: pytest --cov=backend --cov-fail-under=80
 
-  trivy:
+  build-and-scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t nightwatch-collector:ci .
-      - name: Scan the image, fail on CRITICAL
+      - name: Build the app image
+        run: docker build -t nightwatch-collector:ci .
+      - name: Build the dashboard image
+        run: docker build -f docker/dashboard/Dockerfile -t nightwatch-dashboard:ci .
+      - name: Scan the app image, fail on CRITICAL
         uses: aquasecurity/trivy-action@0.28.0
         with:
           image-ref: nightwatch-collector:ci
           severity: CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+      - name: Scan the dashboard image, fail on CRITICAL
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: nightwatch-dashboard:ci
+          severity: CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Lint
+        run: helm lint helm/nightwatch
+      - name: Render with every option on
+        run: helm template ci helm/nightwatch --set ollama.enabled=true --set monitoring.enabled=true > rendered.yaml
+      - name: Check the rendered manifests against the Kubernetes schemas
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          ./kubeconform -strict -summary -kubernetes-version 1.30.0 rendered.yaml
+
+  publish:
+    # Only on main, and only once everything above is green.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, build-and-scan, helm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push both images, tagged with the commit SHA
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          docker build -t ghcr.io/$OWNER/nightwatch-collector:${{ github.sha }} .
+          docker build -f docker/dashboard/Dockerfile -t ghcr.io/$OWNER/nightwatch-dashboard:${{ github.sha }} .
+          docker push ghcr.io/$OWNER/nightwatch-collector:${{ github.sha }}
+          docker push ghcr.io/$OWNER/nightwatch-dashboard:${{ github.sha }}
+
+  deploy-kind:
+    # Optional smoke test: install the chart into a throwaway kind cluster inside the runner.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, build-and-scan, helm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: ci
+      - name: Build images and load them into kind
+        run: |
+          docker build -t nightwatch-collector:ci .
+          docker build -f docker/dashboard/Dockerfile -t nightwatch-dashboard:ci .
+          kind load docker-image nightwatch-collector:ci nightwatch-dashboard:ci --name ci
+      - name: helm upgrade --install
+        run: |
+          helm upgrade --install nightwatch helm/nightwatch -n nightwatch --create-namespace \
+            --set image.tag=ci --set dashboard.image.tag=ci --wait --timeout 6m
+      - name: Check the API answers
+        run: |
+          kubectl -n nightwatch port-forward svc/nightwatch-nightwatch-api 8001:8000 &
+          sleep 5
+          curl -sSf http://127.0.0.1:8001/health
+      - name: Show pods if something went wrong
+        if: failure()
+        run: |
+          kubectl -n nightwatch get pods
+          kubectl -n nightwatch describe pods | tail -80
