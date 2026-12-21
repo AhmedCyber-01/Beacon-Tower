@@ -205,5 +205,33 @@
         "APT35"
       ]
     }
+  ],
+  "campaign": [
+    {
+      "name": "Operation Aurora",
+      "aliases": []
+    },
+    {
+      "name": "Operation Shady RAT",
+      "aliases": []
+    },
+    {
+      "name": "Operation Ghost",
+      "aliases": []
+    },
+    {
+      "name": "Operation Cleaver",
+      "aliases": []
+    },
+    {
+      "name": "Operation Dream Job",
+      "aliases": []
+    },
+    {
+      "name": "SolarWinds compromise",
+      "aliases": [
+        "SUNBURST campaign"
+      ]
+    }
   ]
 }

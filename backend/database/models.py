@@ -65,6 +65,9 @@ class Source(Base):
     reliability_rating: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
     # Sample data only. Anything derived from a demo source is labelled DEMO DATA.
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Module 3: Admiralty-style source reliability letter (A-F). ``None`` means "derive it
+    # from base_reliability", so an operator only has to set it where they disagree.
+    admiralty_grade: Mapped[str | None] = mapped_column(String(1))
 
     base_reliability: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
     allowed_domains: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
@@ -194,6 +197,10 @@ class IntelligenceRecord(Base):
     # Module 2: the record revision that IOC and entity extraction last processed.
     # 0 means "never", and extraction runs again whenever revision moves past it.
     ioc_revision: Mapped[int] = mapped_column(Integer, default=0, nullable=False, index=True)
+    # Module 3: the record revision that ATT&CK mapping last looked at.
+    attack_revision: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False, server_default="0", index=True
+    )
 
     source: Mapped[Source] = relationship(lazy="joined", viewonly=True)
 
@@ -255,6 +262,10 @@ class Observable(Base):
     # True only while every sighting comes from a demo source.
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    # Module 3: the current score (0-100) and when it was computed. The reasons live in
+    # ``score_breakdowns``; these two columns are only a cache so lists can sort on it.
+    confidence: Mapped[int | None] = mapped_column(Integer, index=True)
+    scored_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
 
     sightings: Mapped[list[ObservableSighting]] = relationship(
         back_populates="observable", cascade="all, delete-orphan"
@@ -339,3 +350,68 @@ class EntityMention(Base):
     start: Mapped[int] = mapped_column(Integer, nullable=False)
     end: Mapped[int] = mapped_column(Integer, nullable=False)
     snippet: Mapped[str] = mapped_column(String(400), nullable=False)
+
+
+class ScoreBreakdown(Base):
+    """Why an observable has the score it has. A new row is added when the score moves."""
+
+    __tablename__ = "score_breakdowns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    observable_id: Mapped[int] = mapped_column(
+        ForeignKey("observables.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    formula_version: Mapped[str] = mapped_column(String(10), nullable=False)
+    components: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class EntityLink(Base):
+    """An indicator linked to an entity (or a CVE) because 2+ independent sources agree."""
+
+    __tablename__ = "entity_links"
+    __table_args__ = (
+        UniqueConstraint("observable_id", "entity_id", "target_observable_id"),
+        Index("ix_entity_links_entity", "entity_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    observable_id: Mapped[int] = mapped_column(
+        ForeignKey("observables.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # Exactly one of these two is set.
+    entity_id: Mapped[int | None] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"))
+    target_observable_id: Mapped[int | None] = mapped_column(
+        ForeignKey("observables.id", ondelete="CASCADE"), index=True
+    )
+    target_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    relation: Mapped[str] = mapped_column(String(30), default="co-mentioned", nullable=False)
+    source_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    source_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    evidence: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    valid_from: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    valid_to: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class AttackMapping(Base):
+    """A record that supports an ATT&CK technique, with the exact words that did."""
+
+    __tablename__ = "attack_mappings"
+    __table_args__ = (UniqueConstraint("event_id", "technique_id", "field"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[str] = mapped_column(
+        ForeignKey("intelligence_records.event_id"), index=True, nullable=False
+    )
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True, nullable=False)
+    technique_id: Mapped[str] = mapped_column(String(12), index=True, nullable=False)
+    match_type: Mapped[str] = mapped_column(String(10), nullable=False)  # explicit | phrase
+    field: Mapped[str] = mapped_column(String(20), nullable=False)
+    start: Mapped[int] = mapped_column(Integer, nullable=False)
+    end: Mapped[int] = mapped_column(Integer, nullable=False)
+    snippet: Mapped[str] = mapped_column(String(400), nullable=False)
+    matched_rule: Mapped[str] = mapped_column(String(120), nullable=False)

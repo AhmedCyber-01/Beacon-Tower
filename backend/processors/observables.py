@@ -216,7 +216,7 @@ def load_entity_seed(path: Path = ENTITY_SEED) -> list[tuple[str, str, list[str]
     data = json.loads(path.read_text(encoding="utf-8"))
     return [
         (kind, entry["name"], list(entry.get("aliases", [])))
-        for kind in ("malware", "threat-actor")
+        for kind in ("malware", "threat-actor", "campaign")
         for entry in data.get(kind, [])
     ]
 

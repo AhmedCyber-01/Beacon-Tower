@@ -1,0 +1,489 @@
+{
+  "_note": "A small, hand-picked subset of MITRE ATT&CK Enterprise (https://attack.mitre.org/). A technique is mapped only when a record contains its id (for example T1566) or one of these phrases, matched case-insensitively as whole words. Add rows to widen coverage; every phrase is a claim, so keep them specific.",
+  "techniques": [
+    {
+      "id": "T1566",
+      "name": "Phishing",
+      "tactic": "initial-access",
+      "phrases": [
+        "phishing",
+        "spearphishing",
+        "spear-phishing",
+        "spear phishing"
+      ]
+    },
+    {
+      "id": "T1566.001",
+      "name": "Spearphishing Attachment",
+      "tactic": "initial-access",
+      "phrases": [
+        "malicious attachment",
+        "malicious email attachment",
+        "weaponized document",
+        "malicious office document"
+      ]
+    },
+    {
+      "id": "T1566.002",
+      "name": "Spearphishing Link",
+      "tactic": "initial-access",
+      "phrases": [
+        "phishing link",
+        "malicious link in an email",
+        "credential harvesting page",
+        "credential phishing"
+      ]
+    },
+    {
+      "id": "T1190",
+      "name": "Exploit Public-Facing Application",
+      "tactic": "initial-access",
+      "phrases": [
+        "exploited a public-facing",
+        "exploiting a public-facing",
+        "public-facing application",
+        "internet-facing application",
+        "unauthenticated remote code execution"
+      ]
+    },
+    {
+      "id": "T1133",
+      "name": "External Remote Services",
+      "tactic": "initial-access",
+      "phrases": [
+        "exposed vpn",
+        "vpn appliance",
+        "external remote service"
+      ]
+    },
+    {
+      "id": "T1189",
+      "name": "Drive-by Compromise",
+      "tactic": "initial-access",
+      "phrases": [
+        "drive-by download",
+        "drive-by compromise",
+        "watering hole"
+      ]
+    },
+    {
+      "id": "T1195",
+      "name": "Supply Chain Compromise",
+      "tactic": "initial-access",
+      "phrases": [
+        "supply chain attack",
+        "supply-chain attack",
+        "supply chain compromise",
+        "trojanized update"
+      ]
+    },
+    {
+      "id": "T1078",
+      "name": "Valid Accounts",
+      "tactic": "defense-evasion",
+      "phrases": [
+        "valid accounts",
+        "stolen credentials",
+        "compromised credentials",
+        "compromised accounts"
+      ]
+    },
+    {
+      "id": "T1059",
+      "name": "Command and Scripting Interpreter",
+      "tactic": "execution",
+      "phrases": [
+        "command and scripting interpreter",
+        "scripting interpreter"
+      ]
+    },
+    {
+      "id": "T1059.001",
+      "name": "PowerShell",
+      "tactic": "execution",
+      "phrases": [
+        "powershell"
+      ]
+    },
+    {
+      "id": "T1059.003",
+      "name": "Windows Command Shell",
+      "tactic": "execution",
+      "phrases": [
+        "cmd.exe",
+        "windows command shell"
+      ]
+    },
+    {
+      "id": "T1204",
+      "name": "User Execution",
+      "tactic": "execution",
+      "phrases": [
+        "user execution",
+        "enable macros",
+        "enable content"
+      ]
+    },
+    {
+      "id": "T1203",
+      "name": "Exploitation for Client Execution",
+      "tactic": "execution",
+      "phrases": [
+        "exploitation for client execution",
+        "browser exploit",
+        "document exploit"
+      ]
+    },
+    {
+      "id": "T1053",
+      "name": "Scheduled Task/Job",
+      "tactic": "persistence",
+      "phrases": [
+        "scheduled task",
+        "scheduled job",
+        "cron job"
+      ]
+    },
+    {
+      "id": "T1547",
+      "name": "Boot or Logon Autostart Execution",
+      "tactic": "persistence",
+      "phrases": [
+        "registry run key",
+        "run keys",
+        "startup folder",
+        "autostart"
+      ]
+    },
+    {
+      "id": "T1136",
+      "name": "Create Account",
+      "tactic": "persistence",
+      "phrases": [
+        "created a new account",
+        "create account",
+        "new local account"
+      ]
+    },
+    {
+      "id": "T1505.003",
+      "name": "Web Shell",
+      "tactic": "persistence",
+      "phrases": [
+        "web shell",
+        "webshell"
+      ]
+    },
+    {
+      "id": "T1068",
+      "name": "Exploitation for Privilege Escalation",
+      "tactic": "privilege-escalation",
+      "phrases": [
+        "privilege escalation"
+      ]
+    },
+    {
+      "id": "T1055",
+      "name": "Process Injection",
+      "tactic": "defense-evasion",
+      "phrases": [
+        "process injection",
+        "process hollowing",
+        "dll injection",
+        "reflective dll"
+      ]
+    },
+    {
+      "id": "T1027",
+      "name": "Obfuscated Files or Information",
+      "tactic": "defense-evasion",
+      "phrases": [
+        "obfuscated",
+        "obfuscation",
+        "packed payload",
+        "base64-encoded payload"
+      ]
+    },
+    {
+      "id": "T1218",
+      "name": "System Binary Proxy Execution",
+      "tactic": "defense-evasion",
+      "phrases": [
+        "rundll32",
+        "regsvr32",
+        "mshta",
+        "living off the land",
+        "lolbin"
+      ]
+    },
+    {
+      "id": "T1562",
+      "name": "Impair Defenses",
+      "tactic": "defense-evasion",
+      "phrases": [
+        "disable antivirus",
+        "disabled security tools",
+        "disable windows defender",
+        "impair defenses",
+        "tamper with security"
+      ]
+    },
+    {
+      "id": "T1070",
+      "name": "Indicator Removal",
+      "tactic": "defense-evasion",
+      "phrases": [
+        "clear event logs",
+        "cleared event logs",
+        "delete logs",
+        "wiped logs",
+        "indicator removal"
+      ]
+    },
+    {
+      "id": "T1003",
+      "name": "OS Credential Dumping",
+      "tactic": "credential-access",
+      "phrases": [
+        "credential dumping",
+        "lsass",
+        "dump credentials",
+        "dumped credentials",
+        "mimikatz"
+      ]
+    },
+    {
+      "id": "T1110",
+      "name": "Brute Force",
+      "tactic": "credential-access",
+      "phrases": [
+        "brute force",
+        "brute-force",
+        "password spraying",
+        "credential stuffing"
+      ]
+    },
+    {
+      "id": "T1555",
+      "name": "Credentials from Password Stores",
+      "tactic": "credential-access",
+      "phrases": [
+        "password manager data",
+        "browser credential theft",
+        "steals saved passwords",
+        "saved browser passwords"
+      ]
+    },
+    {
+      "id": "T1056",
+      "name": "Input Capture",
+      "tactic": "collection",
+      "phrases": [
+        "keylogger",
+        "keylogging",
+        "keystroke logging"
+      ]
+    },
+    {
+      "id": "T1113",
+      "name": "Screen Capture",
+      "tactic": "collection",
+      "phrases": [
+        "screen capture",
+        "takes screenshots",
+        "captures screenshots"
+      ]
+    },
+    {
+      "id": "T1114",
+      "name": "Email Collection",
+      "tactic": "collection",
+      "phrases": [
+        "email collection",
+        "mailbox access",
+        "harvested emails"
+      ]
+    },
+    {
+      "id": "T1005",
+      "name": "Data from Local System",
+      "tactic": "collection",
+      "phrases": [
+        "data from local system",
+        "steals files from the local system"
+      ]
+    },
+    {
+      "id": "T1021",
+      "name": "Remote Services",
+      "tactic": "lateral-movement",
+      "phrases": [
+        "lateral movement",
+        "remote services"
+      ]
+    },
+    {
+      "id": "T1021.001",
+      "name": "Remote Desktop Protocol",
+      "tactic": "lateral-movement",
+      "phrases": [
+        "remote desktop protocol",
+        "rdp access",
+        "exposed rdp",
+        "rdp brute"
+      ]
+    },
+    {
+      "id": "T1071",
+      "name": "Application Layer Protocol",
+      "tactic": "command-and-control",
+      "phrases": [
+        "application layer protocol",
+        "c2 over https",
+        "c2 over http",
+        "command and control over http"
+      ]
+    },
+    {
+      "id": "T1090",
+      "name": "Proxy",
+      "tactic": "command-and-control",
+      "phrases": [
+        "proxy server to relay",
+        "reverse proxy",
+        "socks proxy"
+      ]
+    },
+    {
+      "id": "T1105",
+      "name": "Ingress Tool Transfer",
+      "tactic": "command-and-control",
+      "phrases": [
+        "ingress tool transfer",
+        "downloads additional payloads",
+        "downloads a second-stage",
+        "second-stage payload",
+        "downloads additional tools"
+      ]
+    },
+    {
+      "id": "T1219",
+      "name": "Remote Access Software",
+      "tactic": "command-and-control",
+      "phrases": [
+        "remote access tool",
+        "remote access trojan",
+        "remote access software"
+      ]
+    },
+    {
+      "id": "T1568",
+      "name": "Dynamic Resolution",
+      "tactic": "command-and-control",
+      "phrases": [
+        "domain generation algorithm",
+        "dga domains",
+        "fast flux",
+        "fast-flux"
+      ]
+    },
+    {
+      "id": "T1572",
+      "name": "Protocol Tunneling",
+      "tactic": "command-and-control",
+      "phrases": [
+        "protocol tunneling",
+        "dns tunneling",
+        "dns tunnelling"
+      ]
+    },
+    {
+      "id": "T1041",
+      "name": "Exfiltration Over C2 Channel",
+      "tactic": "exfiltration",
+      "phrases": [
+        "exfiltration over c2",
+        "exfiltrated over the c2",
+        "exfiltrates data to the c2"
+      ]
+    },
+    {
+      "id": "T1567",
+      "name": "Exfiltration Over Web Service",
+      "tactic": "exfiltration",
+      "phrases": [
+        "exfiltration over web service",
+        "exfiltrated to cloud storage",
+        "uploaded to mega",
+        "exfiltrated data to a cloud"
+      ]
+    },
+    {
+      "id": "T1486",
+      "name": "Data Encrypted for Impact",
+      "tactic": "impact",
+      "phrases": [
+        "ransomware",
+        "encrypts files",
+        "encrypted files",
+        "data encrypted for impact",
+        "ransom note"
+      ]
+    },
+    {
+      "id": "T1490",
+      "name": "Inhibit System Recovery",
+      "tactic": "impact",
+      "phrases": [
+        "delete shadow copies",
+        "deletes volume shadow copies",
+        "vssadmin",
+        "inhibit system recovery",
+        "deletes shadow copies",
+        "deleted shadow copies"
+      ]
+    },
+    {
+      "id": "T1489",
+      "name": "Service Stop",
+      "tactic": "impact",
+      "phrases": [
+        "service stop",
+        "stops services",
+        "stopped services"
+      ]
+    },
+    {
+      "id": "T1498",
+      "name": "Network Denial of Service",
+      "tactic": "impact",
+      "phrases": [
+        "ddos",
+        "denial of service",
+        "denial-of-service"
+      ]
+    },
+    {
+      "id": "T1595",
+      "name": "Active Scanning",
+      "tactic": "reconnaissance",
+      "phrases": [
+        "active scanning",
+        "mass scanning",
+        "internet-wide scanning",
+        "scanning activity"
+      ]
+    },
+    {
+      "id": "T1583",
+      "name": "Acquire Infrastructure",
+      "tactic": "resource-development",
+      "phrases": [
+        "acquire infrastructure",
+        "registered domains",
+        "newly registered domains",
+        "bulletproof hosting"
+      ]
+    }
+  ]
+}
