@@ -23,6 +23,17 @@ x-policy: &policy
   NW_ALLOWED_PORTS: ${NW_ALLOWED_PORTS:-443}
   NW_ENRICH_EXTERNAL: ${NW_ENRICH_EXTERNAL:-false}
   NW_ENRICH_EXTRA_HOSTS: ${NW_ENRICH_EXTRA_HOSTS:-}
+  NW_ALERT_TELEGRAM_CHAT_ID: ${NW_ALERT_TELEGRAM_CHAT_ID:-}
+  NW_SMTP_HOST: ${NW_SMTP_HOST:-}
+  NW_SMTP_PORT: ${NW_SMTP_PORT:-587}
+  NW_SMTP_USER: ${NW_SMTP_USER:-}
+  NW_SMTP_FROM: ${NW_SMTP_FROM:-}
+  NW_SMTP_TO: ${NW_SMTP_TO:-}
+  NW_SMTP_SECURITY: ${NW_SMTP_SECURITY:-starttls}
+  NW_SPLUNK_HEC_URL: ${NW_SPLUNK_HEC_URL:-}
+  NW_SPLUNK_INDEX: ${NW_SPLUNK_INDEX:-}
+  NW_MISP_PUSH_URL: ${NW_MISP_PUSH_URL:-}
+  NW_ALERT_MAX_PER_HOUR: ${NW_ALERT_MAX_PER_HOUR:-20}
   NW_LLM_PROVIDER: ${NW_LLM_PROVIDER:-none}
   NW_LLM_MODEL: ${NW_LLM_MODEL:-}
   NW_LLM_BASE_URL: ${NW_LLM_BASE_URL:-http://ollama:11434}
@@ -42,6 +53,15 @@ x-source-secrets: &source_secrets
   NW_CRED_VIRUSTOTAL_API_KEY: ${NW_CRED_VIRUSTOTAL_API_KEY:-}
   NW_CRED_ABUSEIPDB_API_KEY: ${NW_CRED_ABUSEIPDB_API_KEY:-}
   NW_CRED_NVD_API_KEY: ${NW_CRED_NVD_API_KEY:-}
+
+# Alert and push credentials. Only the worker sends alerts and pushes, so only it gets them.
+x-alert-secrets: &alert_secrets
+  NW_CRED_SLACK_WEBHOOK_URL: ${NW_CRED_SLACK_WEBHOOK_URL:-}
+  NW_CRED_DISCORD_WEBHOOK_URL: ${NW_CRED_DISCORD_WEBHOOK_URL:-}
+  NW_CRED_ALERT_TELEGRAM_BOT_TOKEN: ${NW_CRED_ALERT_TELEGRAM_BOT_TOKEN:-}
+  NW_CRED_SMTP_PASSWORD: ${NW_CRED_SMTP_PASSWORD:-}
+  NW_CRED_SPLUNK_HEC_TOKEN: ${NW_CRED_SPLUNK_HEC_TOKEN:-}
+  NW_CRED_MISP_PUSH_API_KEY: ${NW_CRED_MISP_PUSH_API_KEY:-}
 
 services:
   db:
@@ -91,9 +111,9 @@ services:
 
   worker:
     <<: *app
-    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "collect,maintenance,process,enrich,score", "--concurrency=4", "--loglevel=info"]
+    command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", "collect,maintenance,process,enrich,score,alert", "--concurrency=4", "--loglevel=info"]
     environment:
-      <<: [*storage, *policy, *source_secrets]
+      <<: [*storage, *policy, *source_secrets, *alert_secrets]
     networks: [backend, egress]
     depends_on:
       api: {condition: service_healthy}
