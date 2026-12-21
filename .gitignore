@@ -13,3 +13,19 @@ venv/
 
 # local tooling
 .helm/
+
+# Terraform: state, variable files and keys never go in git
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*.pem
+*.key
+kubeconfig*.yaml
