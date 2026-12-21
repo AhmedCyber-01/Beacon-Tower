@@ -1,9 +1,10 @@
 """Alembic environment. The database URL always comes from NW_DATABASE_URL."""
+
 from __future__ import annotations
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from alembic import context
 from backend.config import get_settings
 from backend.database.models import Base
 

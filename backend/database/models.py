@@ -195,7 +195,7 @@ class IntelligenceRecord(Base):
     # 0 means "never", and extraction runs again whenever revision moves past it.
     ioc_revision: Mapped[int] = mapped_column(Integer, default=0, nullable=False, index=True)
 
-    source: Mapped["Source"] = relationship(lazy="joined", viewonly=True)
+    source: Mapped[Source] = relationship(lazy="joined", viewonly=True)
 
     @property
     def is_demo(self) -> bool:
@@ -256,10 +256,10 @@ class Observable(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
 
-    sightings: Mapped[list["ObservableSighting"]] = relationship(
+    sightings: Mapped[list[ObservableSighting]] = relationship(
         back_populates="observable", cascade="all, delete-orphan"
     )
-    enrichments: Mapped[list["Enrichment"]] = relationship(
+    enrichments: Mapped[list[Enrichment]] = relationship(
         back_populates="observable", cascade="all, delete-orphan"
     )
 
