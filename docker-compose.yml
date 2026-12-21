@@ -23,6 +23,15 @@ x-policy: &policy
   NW_ALLOWED_PORTS: ${NW_ALLOWED_PORTS:-443}
   NW_ENRICH_EXTERNAL: ${NW_ENRICH_EXTERNAL:-false}
   NW_ENRICH_EXTRA_HOSTS: ${NW_ENRICH_EXTRA_HOSTS:-}
+  NW_LLM_PROVIDER: ${NW_LLM_PROVIDER:-none}
+  NW_LLM_MODEL: ${NW_LLM_MODEL:-}
+  NW_LLM_BASE_URL: ${NW_LLM_BASE_URL:-http://ollama:11434}
+  NW_LLM_ALLOW_EXTERNAL: ${NW_LLM_ALLOW_EXTERNAL:-false}
+
+# Only the API calls a model, so only the API gets these keys. Blank unless Claude or OpenAI is used.
+x-llm-secrets: &llm_secrets
+  NW_CRED_ANTHROPIC_API_KEY: ${NW_CRED_ANTHROPIC_API_KEY:-}
+  NW_CRED_OPENAI_API_KEY: ${NW_CRED_OPENAI_API_KEY:-}
 
 # Only the worker ever contacts sources, so only the worker gets their credentials.
 x-source-secrets: &source_secrets
@@ -68,7 +77,7 @@ services:
     <<: *app
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn backend.main:create_app --factory --host 0.0.0.0 --port 8000"]
     environment:
-      <<: [*storage, *policy]
+      <<: [*storage, *policy, *llm_secrets]
     ports: ["127.0.0.1:8001:8000"]  # localhost only; put TLS in front before exposing
     networks: [backend, frontend]
     depends_on:
@@ -97,6 +106,43 @@ services:
     networks: [backend]
     depends_on:
       api: {condition: service_healthy}
+
+  # ---- Optional local model: docker compose --profile llm up -d ---------------
+  # The pull step is the only part that touches the internet. The model server itself sits on
+  # the internal network, so report text sent to it can not leave this machine.
+  ollama-pull:
+    image: ollama/ollama:0.6.8
+    profiles: [llm]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve > /tmp/serve.log 2>&1 &
+        sleep 5
+        M="$${NW_LLM_MODEL:-llama3.2:1b}"
+        ollama list | grep -q "$$M" || ollama pull "$$M"
+    environment:
+      NW_LLM_MODEL: ${NW_LLM_MODEL:-llama3.2:1b}
+    volumes: [ollama:/root/.ollama]
+    networks: [egress]
+
+  ollama:
+    image: ollama/ollama:0.6.8
+    profiles: [llm]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: [ollama:/root/.ollama]
+    networks: [backend]
+    deploy:
+      resources:
+        limits: {memory: 3g}
+    depends_on:
+      ollama-pull: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
 
   # ---- Optional Tor path: docker compose --profile onion up -d ----------------
   onion-worker:
@@ -142,3 +188,4 @@ networks:
 volumes:
   pgdata:
   redisdata:
+  ollama:
