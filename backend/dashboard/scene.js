@@ -1,5 +1,5 @@
 // The 3D field behind every page. Each indicator is a slab: the taller it is, the higher its
-// confidence score. The lamp in the middle turns to whatever is being pointed at.
+// confidence score. The lighthouse in the middle turns to whatever is being pointed at.
 import * as T from "./vendor/three.min.js";
 
 export const PART_COLORS = {
@@ -11,6 +11,95 @@ const LAMP_Y = 9;
 const heightOf = c => (c === null || c === undefined ? 0.35 : 0.5 + (c / 100) ** 1.6 * 7.2);
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 const dampAngle = (a, b, rate, dt) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * (1 - Math.exp(-rate * dt));
+
+// A small seeded random, so the rock and the plaster look the same on every load.
+function random(seed) { return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+
+function plaster() {
+  const c = document.createElement("canvas"), rnd = random(77);
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#b9b5ab"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 900; i++) {
+    const r = 5 + rnd() * 30, x = rnd() * 512, y = rnd() * 512, dark = rnd() > 0.5;
+    const blot = g.createRadialGradient(x, y, 0, x, y, r);
+    blot.addColorStop(0, dark ? "rgba(70,78,82,.09)" : "rgba(240,242,240,.09)"); blot.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = blot; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${rnd() > 0.5 ? "40,42,42" : "255,250,240"},${rnd() * 0.12})`; g.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 2, 1 + rnd() * 2); }
+  const map = new T.CanvasTexture(c);
+  map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(3, 5); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  return map;
+}
+
+// The same lighthouse as on the Watch page, modelled, so the camera can go all the way round it.
+function buildTower() {
+  const group = new T.Group(), rnd = random(4242);
+  const map = plaster();
+  const wall = new T.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.6, roughness: 1 });
+  const iron = new T.MeshStandardMaterial({ color: "#1c2125", roughness: 0.45, metalness: 0.6 });
+  const lit = new T.MeshBasicMaterial({ color: "#ffb765" });
+  const add = (geo, mat, x = 0, y = 0, z = 0, into = group) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = mat !== lit; into.add(m); return m; };
+
+  const rock = new T.IcosahedronGeometry(1, 7), at = rock.attributes.position;
+  const bumps = Array.from({ length: 34 }, () => ({ d: new T.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), h: rnd() * 0.3 - 0.13, w: 5 + rnd() * 22 }));
+  const p = new T.Vector3();
+  for (let i = 0; i < at.count; i++) {
+    p.fromBufferAttribute(at, i).normalize();
+    let r = 1;
+    for (const b of bumps) r += b.h * Math.exp((p.dot(b.d) - 1) * b.w);
+    at.setXYZ(i, p.x * r * 2.15, p.y * r * 0.85, p.z * r * 2.15);
+  }
+  rock.computeVertexNormals();
+  add(rock, new T.MeshStandardMaterial({ color: "#626a6c", roughness: 1, flatShading: true }), 0, -0.12, 0);
+
+  const outline = [[0, 0.5], [1.12, 0.5], [1.12, 0.98], [1.06, 1.05], [0.93, 1.05], [0.62, 7.55], [0.66, 7.75], [0.9, 7.98], [0.9, 8.04], [0, 8.04]];
+  add(new T.LatheGeometry(outline.map(([x, y]) => new T.Vector2(x, y)), 72), wall);
+  for (const [y, r] of [[1.12, 0.95], [7.5, 0.65]]) add(new T.TorusGeometry(r, 0.035, 8, 64), wall, 0, y).rotation.x = Math.PI / 2;
+
+  // Windows and doors on four sides, set into dark frames.
+  for (let side = 0; side < 4; side++) {
+    const face = new T.Group();
+    face.rotation.y = side * (Math.PI / 2) + 0.35;
+    for (const y of [2.6, 4.3, 6]) {
+      const r = 0.93 - ((y - 1.05) / 6.5) * 0.31;
+      add(new T.BoxGeometry(0.27, 0.46, 0.06), iron, 0, y, r - 0.01, face);
+      add(new T.BoxGeometry(0.2, 0.38, 0.06), lit, 0, y, r + 0.008, face);
+      add(new T.BoxGeometry(0.018, 0.38, 0.07), iron, 0, y, r + 0.01, face);
+      add(new T.BoxGeometry(0.2, 0.018, 0.07), iron, 0, y, r + 0.01, face);
+      add(new T.BoxGeometry(0.34, 0.045, 0.12), wall, 0, y - 0.26, r + 0.01, face);
+    }
+    if (side % 2 === 0) { add(new T.BoxGeometry(0.42, 0.82, 0.08), iron, 0, 1.46, 0.9, face); add(new T.BoxGeometry(0.54, 0.07, 0.2), wall, 0, 1.92, 0.92, face); }
+    group.add(face);
+  }
+
+  // The gallery: a deck, brackets, posts and three rails.
+  add(new T.CylinderGeometry(1.02, 0.96, 0.09, 64), iron, 0, 8.08);
+  const posts = new T.InstancedMesh(new T.CylinderGeometry(0.014, 0.014, 0.42, 6), iron, 28), at3 = new T.Object3D();
+  const brackets = new T.InstancedMesh(new T.BoxGeometry(0.035, 0.24, 0.2), iron, 14);
+  for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; at3.position.set(Math.sin(a) * 0.97, 8.33, Math.cos(a) * 0.97); at3.rotation.y = a; at3.updateMatrix(); posts.setMatrixAt(i, at3.matrix); }
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; at3.position.set(Math.sin(a) * 0.83, 7.92, Math.cos(a) * 0.83); at3.rotation.y = a; at3.updateMatrix(); brackets.setMatrixAt(i, at3.matrix); }
+  group.add(posts, brackets);
+  for (const y of [8.26, 8.4, 8.54]) add(new T.TorusGeometry(0.97, y > 8.5 ? 0.022 : 0.011, 6, 72), iron, 0, y).rotation.x = Math.PI / 2;
+
+  // The lantern room: glazing bars, glass, and a ribbed lens that turns with the beam.
+  add(new T.CylinderGeometry(0.56, 0.6, 0.3, 40), iron, 0, 8.26);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; add(new T.CylinderGeometry(0.018, 0.018, 1.2, 6), iron, Math.sin(a) * 0.54, 9.0, Math.cos(a) * 0.54); }
+  for (const y of [8.8, 9.2]) add(new T.TorusGeometry(0.54, 0.012, 6, 48), iron, 0, y).rotation.x = Math.PI / 2;
+  add(new T.CylinderGeometry(0.53, 0.53, 1.18, 40, 1, true), new T.MeshStandardMaterial({ color: "#ffe9c8", roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide }), 0, 9.0);
+  const lens = new T.Group();
+  const ribbed = new T.MeshStandardMaterial({ color: "#fff0d6", roughness: 0.15, metalness: 0.2, emissive: "#ffcf8c", emissiveIntensity: 1.1 });
+  for (let i = -5; i <= 5; i++) add(new T.TorusGeometry(0.31 * Math.sqrt(1 - (i / 7) ** 2), 0.032, 8, 40), ribbed, 0, LAMP_Y + i * 0.082, 0, lens).rotation.x = Math.PI / 2;
+  add(new T.SphereGeometry(0.17, 20, 14), new T.MeshBasicMaterial({ color: "#fff6e6" }), 0, LAMP_Y, 0, lens);
+  for (let i = 0; i < 4; i++) add(new T.BoxGeometry(0.02, 0.98, 0.05), iron, Math.sin(i * 1.571 + 0.785) * 0.33, LAMP_Y, Math.cos(i * 1.571 + 0.785) * 0.33, lens);
+  group.add(lens);
+  const roof = [[0.72, 9.58], [0.72, 9.66], [0.52, 9.86], [0.24, 10.2], [0.07, 10.42], [0, 10.44]];
+  add(new T.LatheGeometry(roof.map(([x, y]) => new T.Vector2(x, y)), 48), iron);
+  add(new T.CylinderGeometry(0.72, 0.6, 0.06, 48), iron, 0, 9.58);
+  add(new T.SphereGeometry(0.1, 16, 12), iron, 0, 10.52);
+  add(new T.CylinderGeometry(0.012, 0.02, 0.8, 6), iron, 0, 10.95);
+  return { group, lens };
+}
 
 export function createScene(canvas, labels, { onPick, onHover }) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -38,15 +127,9 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   scene.add(ground);
 
   // ---------- the lamp ----------
-  const mast = new T.Mesh(
-    new T.CylinderGeometry(0.07, 0.2, LAMP_Y, 10),
-    new T.MeshStandardMaterial({ color: "#2a3136", roughness: 0.7 }),
-  );
-  mast.position.y = LAMP_Y / 2;
-  const lens = new T.Mesh(new T.SphereGeometry(0.3, 20, 14), new T.MeshBasicMaterial({ color: "#fff1dc" }));
-  lens.position.y = LAMP_Y;
+  const tower = buildTower();
   const spill = new T.PointLight("#ffdcb0", 26, 26, 1.7);
-  spill.position.y = LAMP_Y - 1;
+  spill.position.y = LAMP_Y + 0.1;
   const beam = new T.SpotLight("#ffe6c4", 900, 90, 0.34, 0.65, 1.6);
   beam.position.set(0, LAMP_Y, 0);
   beam.castShadow = true;
@@ -55,7 +138,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   beam.shadow.camera.far = 60;
   beam.shadow.bias = -0.0006;
   beam.shadow.normalBias = 0.04;
-  scene.add(mast, lens, spill, beam, beam.target);
+  scene.add(tower.group, spill, beam, beam.target);
 
   const coneGeo = new T.CylinderGeometry(0.12, 4.2, 14, 40, 1, true);
   coneGeo.translate(0, -7, 0);
@@ -92,7 +175,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   let match = null;
   let strata = null;
   let entityMarks = [];
-  let mode = "overview";
+  let mode = "indicators";
   const dummy = new T.Object3D();
   const tint = new T.Color();
 
@@ -149,7 +232,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
     obj.removeFromParent();
   }
 
-  function setData({ items, graph, sources }) {
+  function setData({ items, graph }) {
     const before = new Map(slabs.map(s => [s.item.id, s]));
     for (const child of [...field.children]) dispose(child);
     const { out, names } = place(items);
@@ -180,6 +263,9 @@ export function createScene(canvas, labels, { onPick, onHover }) {
       const ends = edges.map(e => byId.get(Number(e.target.slice(1))));
       let x = 0, z = 0, top = 0;
       for (const s of ends) { x += s.x / ends.length; z += s.z / ends.length; top = Math.max(top, s.full); }
+      // Keep the marker clear of the tower in the middle.
+      const out = Math.hypot(x, z) || 0.01;
+      if (out < 2.4) { x *= 2.4 / out; z *= 2.4 / out; }
       const at = new T.Vector3(x, top + 2.6 + (entityMarks.length % 3) * 0.9, z);
       const mark = new T.Mesh(new T.OctahedronGeometry(0.34), new T.MeshStandardMaterial({ color: "#eef2f1", roughness: 0.35, emissive: "#38434a" }));
       mark.position.copy(at);
@@ -199,18 +285,6 @@ export function createScene(canvas, labels, { onPick, onHover }) {
       });
     }
 
-    // One small post per source around the edge: lit, off or failing.
-    const ring = extent + 3.2;
-    sources.forEach((s, i) => {
-      const a = (i / sources.length) * Math.PI * 2;
-      const bad = ["failed", "blocked", "misconfigured"].includes(s.health);
-      const color = !s.enabled ? "#3b454b" : bad ? "#e5344f" : s.health === "never_run" ? "#8b999e" : "#fff1dc";
-      const post = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.8, 6), new T.MeshStandardMaterial({ color: "#3a444a" }));
-      const bulb = new T.Mesh(new T.SphereGeometry(0.11, 12, 8), new T.MeshBasicMaterial({ color }));
-      post.position.set(Math.sin(a) * ring, 0.4, Math.cos(a) * ring);
-      bulb.position.set(post.position.x, 0.88, post.position.z);
-      field.add(post, bulb);
-    });
     settling = true;
     if (focusId !== null && !byId.has(focusId)) focusId = null;
     applyView();
@@ -295,13 +369,11 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   function applyView() {
     const fit = Math.max(1, (small() ? 1.75 : 1) * (extent / 9));
     const views = {
-      overview: { x: 0, y: 2.4, z: 0, r: 34 * fit, az: 0.42, pol: 1.22, ox: 0.07, oy: 0.07 },
       indicators: { x: 0, y: 1, z: 0, r: 36 * fit, az: 0.95, pol: 0.82, ox: 0.23, oy: 0 },
       actors: { x: 0, y: 3.4, z: 0, r: 32 * fit, az: -0.35, pol: 1.32, ox: 0.23, oy: 0.06 },
       graph: { x: 0, y: 3.6, z: 0, r: 27 * fit, az: -0.8, pol: 1.12, ox: 0.2, oy: 0 },
-      collectors: { x: 0, y: 0.5, z: 0, r: 43 * fit, az: 1.7, pol: 0.62, ox: 0.23, oy: 0 },
     };
-    Object.assign(want, views[mode] || views.overview);
+    Object.assign(want, views[mode] || views.indicators);
     const s = focusId !== null && byId.get(focusId);
     if (s) {
       // Stand outside the slab, slightly to one side, so the lamp lights it from behind and across.
@@ -355,15 +427,15 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   }
 
   // ---------- frame ----------
-  let W = 0, H = 0;
-  function resize() {
+  let W = 0, H = 0, quality = 1, slow = 0, frames = 0, active = false;
+  function resize(reframe = true) {
     W = innerWidth; H = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75) * quality);
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
-    applyView();
+    if (reframe) applyView();
   }
-  addEventListener("resize", resize);
+  addEventListener("resize", () => resize());
 
   const v = new T.Vector3();
   function pin(node, x, y, z, dx = 0) {
@@ -376,7 +448,10 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   let beamAng = 0.6, beamR = 7, last = performance.now(), clock = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    if (document.hidden) { last = now; return; }
+    if (document.hidden || !active) { last = now; slow = frames = 0; return; }
+    // Draw fewer pixels on slow machines instead of dropping frames.
+    slow += Math.min(0.5, (now - last) / 1000); frames += 1;
+    if (frames === 24) { if (slow / frames > 1 / 28 && quality > 0.4 && !calm.matches) { quality *= 0.78; resize(false); } slow = frames = 0; }
     const dt = calm.matches ? 1 : Math.min(0.05, (now - last) / 1000); // reduced motion: arrive at once
     last = now;
     clock += dt;
@@ -413,6 +488,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
       beamR = damp(beamR, extent * 0.72, calm.matches ? 999 : 2, dt);
     }
     beam.target.position.set(Math.sin(beamAng) * beamR, aim ? aim.full * 0.35 : 0.4, Math.cos(beamAng) * beamR);
+    tower.lens.rotation.y = beamAng;
     cone.quaternion.setFromUnitVectors(v.set(0, -1, 0), beam.target.position.clone().sub(beam.position).normalize());
 
     for (const l of links) {
@@ -456,5 +532,5 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   }
   resize();
   requestAnimationFrame(frame);
-  return { setData, setView, setHover, setEntity, setMatch, setStrata, labelEntities, ready: () => slabs.length > 0 };
+  return { setData, setView, setHover, setEntity, setMatch, setStrata, labelEntities, setActive: on => { active = on; labels.hidden = !on; } };
 }

@@ -1,5 +1,6 @@
-// NIGHTWATCH dashboard. Everything from the API is inserted with textContent, never as HTML.
+// Beacon-Tower dashboard. Everything from the API is inserted with textContent, never as HTML.
 // It only calls the read-only /dashboard-api routes.
+import { BUOYS, createLighthouse } from "./lighthouse.js";
 import { createScene, PART_COLORS } from "./scene.js";
 
 const REFRESH_MS = 15000;
@@ -12,7 +13,9 @@ const store = { items: [], total: 0, summary: null, records: [], entities: [], g
 const filter = { q: "", type: "" };
 let token = 0;
 let shown = "";
-let field = null;
+let field = null; // the slab scene
+let sea = null; // the lighthouse scene
+const buoys = { list: [], pin: -1, sweeping: true, preview: false };
 
 // ---------- small helpers ----------
 function el(tag, props = {}, ...kids) {
@@ -52,7 +55,6 @@ function show(node) {
   const same = shown === here;
   shown = here;
   if (!same) node.classList.add("enter");
-  view.className = node.classList.contains("pane") ? "shade" : "";
   view.replaceChildren(node);
   if (same) node.scrollTop = top;
   else if (innerWidth < 860) scrollTo(0, 0);
@@ -83,30 +85,29 @@ async function load() {
   for (let o = PAGE; o < wanted; o += PAGE) rest.push(api(`/observables?limit=${PAGE}&offset=${o}&sort=confidence`));
   for (const page of await Promise.all(rest)) items.push(...page.items);
   Object.assign(store, { summary, records: records.items, items, total: first.total, entities, graph });
-  const key = JSON.stringify([items.map(o => [o.id, o.confidence]), graph, summary.sources.map(s => [s.enabled, s.health])]);
+  const key = JSON.stringify([items.map(o => [o.id, o.confidence]), graph]);
   const changed = key !== store.key;
   store.key = key;
-  if (changed) field?.setData({ items, graph, sources: summary.sources });
+  buoys.list = groupSources(summary.sources);
+  sea?.setStates(shownSources().map(s => s.state));
+  if (changed) field?.setData({ items, graph, });
 }
 
 // ---------- pages ----------
 function watch() {
   const t = store.summary.totals;
   const high = store.items.filter(o => (o.confidence ?? 0) >= HIGH).length;
-  const say = el("section", { class: "say" });
   if (!store.total) {
-    say.append(el("h1", { text: "Nothing on watch yet." }), el("p", { class: "lead", text: "Slabs rise here once the collectors bring in their first reports." }));
-  } else {
-    say.append(
-      el("h1", { text: `${plural(store.total, "indicator")} on watch. ${high ? `${num(high)} to look at first.` : "Nothing urgent."}` }),
-      el("p", { class: "lead", text: `Taller slabs have higher confidence. ${high ? `Red means ${HIGH} or more. ` : ""}Drag to look around, or pick a slab to open it.` }),
-      el("p", { class: "hint" }, `${plural(t.active_sources, "source")} switched on, ${num(t.failed_sources)} failing, ${plural(t.unique_records, "report")} read. `, el("a", { class: "link", href: "#/collectors", text: "Check sources" })),
-    );
+    show(pane(el("h1", { text: "Nothing on watch yet" }), el("p", { class: "lead", text: "Each buoy is one source. Indicators show up here once the collectors bring in their first reports." })));
+    return;
   }
-  const strong = el("section", { class: "strong" }, el("h2", { text: "Highest confidence" }), el("ol", {}, ...store.items.slice(0, 5).map(row)));
-  const news = el("section", { class: "news" }, el("h2", { text: "Latest reports" }), el("ul", {}, ...store.records.slice(0, 4).map(r =>
-    el("li", {}, el("b", { text: r.title }), el("small", {}, `${r.source_name}, `, time(r.published_at || r.collected_at), " ", demo(r.is_demo))))));
-  show(el("div", { class: "watch" }, say, store.items.length ? strong : null, store.records.length ? news : null));
+  show(pane(
+    el("h1", { text: `${plural(store.total, "indicator")} on watch. ${high ? `${num(high)} to look at first.` : "Nothing urgent."}` }),
+    el("p", { class: "lead" }, `Each buoy is one source: ${num(t.active_sources)} switched on, ${num(t.failed_sources) === "0" ? "none" : num(t.failed_sources)} failing. Move over the water to steer the lamp. `, el("a", { class: "link", href: "#/collectors", text: "See every source" })),
+    el("section", {}, el("h2", { text: "Highest confidence" }), el("ol", { class: "list" }, ...store.items.slice(0, 5).map(row))),
+    store.records.length ? el("section", {}, el("h2", { text: "Latest reports" }), el("ul", { class: "says" }, ...store.records.slice(0, 5).map(r =>
+      el("li", {}, el("p", { text: r.title }), el("small", {}, `${r.source_name}, `, time(r.published_at || r.collected_at), " ", demo(r.is_demo)))))) : null,
+  ));
 }
 
 async function indicators(mine) {
@@ -126,7 +127,7 @@ async function indicators(mine) {
   const partial = store.total > store.items.length;
   show(pane(
     el("h1", { text: filter.q ? `${plural(page.total, filter.type ? `${filter.type} match` : "match", filter.type ? `${filter.type} matches` : "matches")} for “${filter.q}”` : filter.type ? plural(page.total, `${filter.type} indicator`) : plural(page.total, "indicator") }),
-    el("p", { class: "lead", text: "Sorted by confidence. Choosing a type lowers every other slab." }),
+    el("p", { class: "lead", text: `Taller slabs have higher confidence, and a red top means ${HIGH} or more. Choosing a type lowers the rest.` }),
     el("div", { class: "picks", role: "group", "aria-label": "Filter by type" }, pick("", "All"), ...[...counts].sort((a, b) => b[1] - a[1]).map(([t, n]) => pick(t, t, partial ? 0 : n))),
     page.items.length ? el("ol", { class: "list" }, ...page.items.map(row)) : el("p", { class: "empty", text: "No indicator matches that. Try part of the value, such as a domain ending." }),
     page.total > page.items.length ? el("p", { class: "hint", text: `Showing the first ${num(page.items.length)} of ${num(page.total)}. Search to narrow it down.` }) : null,
@@ -205,25 +206,80 @@ function linksPage() {
   ));
 }
 
+const BAD = ["failed", "blocked", "misconfigured"];
+// There are nine buoys. Sources that are switched on get one first, and the demo feeds share the last.
+function groupSources(sources) {
+  const tidy = s => ({
+    name: s.source_name, health: s.enabled ? s.health.replace(/_/g, " ") : "off",
+    state: !s.enabled ? "off" : BAD.includes(s.health) ? "failing" : "on",
+    records: s.records, last: s.last_successful_run, error: s.last_error_message,
+  });
+  const real = sources.filter(s => !s.is_demo).sort((a, b) => b.enabled - a.enabled || a.source_name.localeCompare(b.source_name)).map(tidy);
+  const fake = sources.filter(s => s.is_demo).map(tidy);
+  if (!fake.length) return real;
+  const state = fake.some(s => s.state === "failing") ? "failing" : fake.some(s => s.state === "on") ? "on" : "off";
+  real.splice(BUOYS.length - 1, 0, {
+    name: "Synthetic feeds", demo: true, state, health: state === "on" ? "on" : state,
+    records: fake.reduce((n, s) => n + s.records, 0), last: fake.map(s => s.last).filter(Boolean).sort().pop(),
+  });
+  return real;
+}
+// "Preview a failing source" only changes the picture and the table, and says so on the page.
+const shownSources = () => buoys.list.map((s, i) => (buoys.preview && i === previewed() ? { ...s, state: "failing", health: "failing" } : s));
+const previewed = () => Math.max(0, buoys.list.slice(0, BUOYS.length).findLastIndex(s => s.state === "on"));
+
+function markSource(i) {
+  const at = i >= 0 ? i : buoys.pin;
+  view.querySelectorAll(".sources tbody tr").forEach((r, k) => {
+    r.classList.toggle("on", k === at);
+    r.querySelector("button").setAttribute("aria-pressed", k === buoys.pin);
+  });
+}
+function pinBuoy(i) {
+  buoys.pin = i;
+  sea?.setPin(i);
+  markSource(-1);
+}
+
 function sourcesPage() {
-  const s = store.summary;
-  const bad = ["failed", "blocked", "misconfigured"];
-  const state = x => {
-    const key = x.enabled ? x.health : "off";
-    return el("span", { class: `state ${key === "healthy" ? "good" : bad.includes(key) ? "bad" : key === "off" ? "" : "wait"}`, text: key.replace(/_/g, " ") });
-  };
-  const failing = s.sources.filter(x => x.enabled && bad.includes(x.health)).length;
-  const sorted = [...s.sources].sort((a, b) => b.enabled - a.enabled || a.source_name.localeCompare(b.source_name));
+  const s = store.summary, list = shownSources();
+  const on = list.filter(x => x.state !== "off" && !x.demo).length + (list.find(x => x.demo)?.state === "on" ? 1 : 0);
+  const failing = list.filter(x => x.state === "failing").length;
   const cells = (...c) => el("tr", {}, ...c.map(([v, cls]) => el("td", { class: cls }, v)));
   const head = (...c) => el("thead", {}, el("tr", {}, ...c.map(([v, cls]) => el("th", { class: cls, text: v }))));
+  const rows = list.map((x, i) => {
+    const tr = cells(
+      [el("button", { type: "button", "aria-pressed": buoys.pin === i }, el("i"), el("span", {}, x.name, " ", demo(x.demo), x.error ? el("small", { text: x.error }) : null))],
+      [x.health], [num(x.records), "num"], [time(x.last)],
+    );
+    tr.dataset.state = x.state;
+    const hover = k => () => { if (i < BUOYS.length) sea?.setHover(k); markSource(k); };
+    tr.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") hover(i)(); });
+    tr.addEventListener("pointerleave", hover(-1));
+    tr.addEventListener("click", () => pinBuoy(buoys.pin === i ? -1 : i));
+    return tr;
+  });
+  const sweep = el("button", { class: "pick", type: "button", onclick: () => { buoys.sweeping = !buoys.sweeping; sea.setSweeping(buoys.sweeping); sweep.textContent = buoys.sweeping ? "Pause the sweep" : "Start the sweep"; }, text: buoys.sweeping ? "Pause the sweep" : "Start the sweep" });
+  const preview = el("button", {
+    class: "pick alarm", type: "button", "aria-pressed": buoys.preview, text: buoys.preview ? "Stop the preview" : "Preview a failing source",
+    onclick: () => {
+      buoys.preview = !buoys.preview;
+      sea.setStates(shownSources().map(x => x.state));
+      sourcesPage();
+      pinBuoy(buoys.preview ? previewed() : -1);
+      view.querySelector(".alarm").focus({ preventScroll: true });
+    },
+  });
   show(pane(
-    el("h1", { text: failing ? `${plural(failing, "source")} failing` : `${plural(s.totals.active_sources, "source")} switched on, none failing` }),
-    el("p", { class: "lead", text: "Each small light around the edge is one source. Red means it is failing, dark means it is off." }),
-    el("table", {}, head(["Source"], ["State"], ["Reports", "num"], ["Last success"]), el("tbody", {}, ...sorted.map(x => cells(
-      [el("span", {}, x.source_name, " ", demo(x.is_demo), x.last_error_message ? el("small", { class: "soft", text: ` ${x.last_error_message}` }) : "")], [state(x)], [num(x.records), "num"], [time(x.last_successful_run)])))),
+    el("h1", { text: `${plural(on, "source")} switched on, ${failing ? num(failing) : "none"} failing` }),
+    el("p", { class: "lead", text: buoys.preview ? "Preview only. This shows how a failing source would look; nothing is really failing." : "Each buoy is one source. Move over the water to steer the lamp, or pick a source to find its buoy." }),
+    el("table", { class: "sources" }, head(["Source"], ["State"], ["Reports", "num"], ["Last success"]), el("tbody", {}, ...rows)),
+    list.length > BUOYS.length ? el("p", { class: "hint", text: `Only the first ${BUOYS.length} have a buoy.` }) : null,
+    sea ? el("div", { class: "picks" }, matchMedia("(prefers-reduced-motion: reduce)").matches ? null : sweep, preview) : null,
     el("section", {}, el("h2", { text: "Recent runs" }), s.recent_runs.length ? el("table", {}, head(["Source"], ["Result"], ["New", "num"], ["When"]), el("tbody", {}, ...s.recent_runs.slice(0, 12).map(r => cells([r.source_name], [r.status.replace(/_/g, " ")], [num(r.new), "num"], [time(r.started_at)])))) : el("p", { class: "empty", text: "No collector has run yet." })),
     s.recent_errors.length ? el("section", {}, el("h2", { text: "Recent errors" }), el("ul", { class: "says" }, ...s.recent_errors.map(e => el("li", {}, el("p", { text: e.message }), el("small", {}, `${e.source_name}, `, time(e.occurred_at)))))) : null,
   ));
+  markSource(-1);
 }
 
 // ---------- routing ----------
@@ -239,6 +295,11 @@ async function render() {
   const { name, arg } = route();
   for (const a of document.querySelectorAll("#nav a")) a.dataset.view === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   const open = name === "indicators" && arg ? Number(arg) : null;
+  const onSea = name === "overview" || name === "collectors";
+  document.body.dataset.scene = onSea ? "sea" : "field";
+  sea?.setActive(onSea);
+  field?.setActive(!onSea);
+  if (!onSea || (name === "overview" && buoys.pin >= 0)) { buoys.preview = false; pinBuoy(-1); }
   field?.setView(name, open);
   field?.labelEntities(name === "graph" || name === "actors");
   if (name !== "indicators" || arg) field?.setMatch(null);
@@ -286,6 +347,7 @@ addEventListener("keydown", e => {
   if (e.key === "Escape") {
     if (inField) e.target.blur();
     else if (route().arg) go(route().name);
+    else if (buoys.pin >= 0) pinBuoy(-1);
   }
 });
 addEventListener("hashchange", () => {
@@ -303,8 +365,20 @@ async function start() {
   try {
     field = createScene($("field"), $("labels"), { onPick: id => go(`indicators/${id}`), onHover: markRow });
   } catch {
-    document.documentElement.classList.add("no3d"); // no WebGL: every page still works as text
+    document.documentElement.classList.add("nofield"); // no WebGL: every page still works as text
   }
+  const noSea = () => { document.documentElement.classList.add("nosea"); sea = null; }; // the still picture stays
+  try {
+    sea = createLighthouse($("sea"), $("tag"), {
+      describe: i => { const s = shownSources()[i]; return { title: s.name, text: `${s.demo ? "DEMO DATA, " : ""}${s.health}, ${plural(s.records, "report")}${s.last ? `, last success ${ago(s.last)}` : ""}` }; },
+      onHover: markSource,
+      onPick: i => {
+        if (route().name === "overview") { if (i >= 0) { go("collectors"); setTimeout(() => pinBuoy(i)); } }
+        else if (i >= 0 || buoys.pin >= 0) pinBuoy(buoys.pin === i ? -1 : i);
+      },
+      onFail: noSea,
+    });
+  } catch { noSea(); }
   await refresh();
   setInterval(refresh, REFRESH_MS);
 }

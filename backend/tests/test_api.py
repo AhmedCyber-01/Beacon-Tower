@@ -178,11 +178,21 @@ def test_dashboard_files_are_all_self_hosted(client):
     """The 3D library and fonts ship with the app, so the strict CSP can stay."""
     page = client.get("/dashboard")
     assert "font-src 'self'" in page.headers["content-security-policy"]
+    assert "Beacon-Tower" in page.text
     assert "http://" not in page.text and "https://" not in page.text
-    for path in ("scene.js", "vendor/three.min.js", "fonts/archivo.woff2", "styles.css"):
+    for path in (
+        "scene.js",
+        "lighthouse.js",
+        "lighthouse/base.webp",
+        "lighthouse/depth.webp",
+        "vendor/three.min.js",
+        "fonts/archivo.woff2",
+        "styles.css",
+    ):
         assert client.get(f"/static/{path}").status_code == 200, path
-    scene = client.get("/static/scene.js").text
-    assert "innerHTML" not in scene and "eval(" not in scene
+    for name in ("scene.js", "lighthouse.js"):
+        script = client.get(f"/static/{name}").text
+        assert "innerHTML" not in script and "eval(" not in script
 
 
 def test_unset_keys_deny_everything(settings, engine):

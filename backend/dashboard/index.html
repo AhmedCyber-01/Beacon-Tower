@@ -4,16 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c1013">
-  <title>NIGHTWATCH AI</title>
+  <title>Beacon-Tower</title>
   <link rel="preload" href="/static/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body data-scene="sea">
   <a class="skip" href="#view">Skip to content</a>
-  <canvas id="field" aria-hidden="true"></canvas>
+  <canvas id="sea" class="stage" aria-hidden="true"></canvas>
+  <canvas id="field" class="stage" aria-hidden="true"></canvas>
+  <div id="tag" aria-hidden="true"></div>
   <div id="labels" aria-hidden="true"></div>
   <header class="bar">
-    <a class="mark" href="#/overview">Nightwatch</a>
+    <a class="mark" href="#/overview">Beacon-Tower</a>
     <nav id="nav" aria-label="Main">
       <a data-view="overview" href="#/overview">Watch</a>
       <a data-view="indicators" href="#/indicators">Indicators</a>
