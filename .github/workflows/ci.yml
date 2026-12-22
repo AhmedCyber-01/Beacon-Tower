@@ -125,8 +125,10 @@ jobs:
       - name: Build and push both images, tagged with the commit SHA
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          docker build -t ghcr.io/$OWNER/nightwatch-collector:${{ github.sha }} .
-          docker build -f docker/dashboard/Dockerfile -t ghcr.io/$OWNER/nightwatch-dashboard:${{ github.sha }} .
+          # Links the packages to this repo, so its token is allowed to write to them.
+          SOURCE="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+          docker build --label "$SOURCE" -t ghcr.io/$OWNER/nightwatch-collector:${{ github.sha }} .
+          docker build --label "$SOURCE" -f docker/dashboard/Dockerfile -t ghcr.io/$OWNER/nightwatch-dashboard:${{ github.sha }} .
           docker push ghcr.io/$OWNER/nightwatch-collector:${{ github.sha }}
           docker push ghcr.io/$OWNER/nightwatch-dashboard:${{ github.sha }}
 
