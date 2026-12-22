@@ -18,7 +18,7 @@ def source_row(factory, source_id):
 
 
 def test_kev(factory, make_source, run):
-    source = make_source()
+    source = make_source("cisa_kev")
     router = Router(
         {
             "kev.json": [
@@ -38,7 +38,7 @@ def test_kev(factory, make_source, run):
 def test_kev_invalid_entry_is_partial(factory, make_source, run):
     payload = kev("CVE-2026-0001")
     payload["vulnerabilities"].append({"cveID": "not-a-cve"})
-    outcome = run(make_source(), Router({"kev.json": dict(body=payload)}))
+    outcome = run(make_source("cisa_kev"), Router({"kev.json": dict(body=payload)}))
     assert outcome.status == "partial" and len(stored(factory)) == 1
 
 

@@ -22,6 +22,9 @@ TEXT = (
 def loaded(factory, make_source):
     source = make_source(source_name="A")
     ingest(factory, source, text_item("1", "Report", TEXT))
+    # The same CVE from a KEV source, so the "is it exploited" lookup has something to find.
+    known = make_source("cisa_kev", source_name="KEV")
+    ingest(factory, known, text_item("2", "KEV entry", "CVE-2024-3400"))
     with factory() as session:
         extract_pending(session, load_lists())
         session.commit()

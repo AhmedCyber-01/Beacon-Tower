@@ -154,3 +154,21 @@ def test_extract_from_record_directly_handles_missing_source_text(factory, make_
         record = session.scalar(select(IntelligenceRecord))
         stats = extract_from_record(session, record, LISTS)
         assert stats.iocs_kept == 0 and record.ioc_revision == record.revision
+
+
+def test_vulnerability_catalogues_only_give_cves(factory, make_source):
+    """Their links are vendor help pages and their numbers are versions, not threats."""
+    text = "CVE-2024-3400 fixed in 91.214.124.9. Notes: https://vendor-help.xyz/page"
+    for number, kind in enumerate(("cisa_kev", "cisa_csaf")):
+        source = make_source(kind, source_name=kind)
+        ingest(factory, source, text_item(str(number), "Advisory", text))
+    extract_all(factory)
+    with factory() as session:
+        assert {o.obs_type for o in session.scalars(select(Observable))} == {"cve"}
+
+
+def test_extraction_can_be_limited_to_some_types(factory, make_source):
+    ingest(factory, make_source(), text_item("1", "Note", "91.214.124.9 and bad-c2[.]xyz"))
+    with factory() as session:
+        extract_pending(session, LISTS, types=frozenset({"ipv4"}))
+        assert [o.value for o in session.scalars(select(Observable))] == ["91.214.124.9"]

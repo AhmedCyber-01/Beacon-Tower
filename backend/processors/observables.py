@@ -44,6 +44,10 @@ def _fields_to_scan(record: IntelligenceRecord) -> list[str]:
 
 
 SNIPPET_RADIUS = 100
+# These catalogues list vulnerabilities. Their links go to vendor help pages and their numbers are
+# often versions ("2.2.3.1"), so treating those as indicators would accuse the wrong people.
+VULNERABILITY_SOURCES = frozenset({"cisa_kev", "cisa_csaf"})
+VULNERABILITY_TYPES = frozenset({"cve"})
 ENTITY_SEED = Path(__file__).resolve().parent.parent.parent / "data" / "entities.seed.json"
 
 
@@ -135,7 +139,10 @@ def _refresh_totals(session: Session, observable: Observable) -> None:
 
 
 def extract_from_record(
-    session: Session, record: IntelligenceRecord, lists: FilterLists
+    session: Session,
+    record: IntelligenceRecord,
+    lists: FilterLists,
+    types: frozenset[str] | None = None,
 ) -> ExtractionStats:
     """Extract and store indicators for one record. Safe to run again on the same record."""
     stats = ExtractionStats(records=1)
@@ -155,10 +162,12 @@ def extract_from_record(
     )
     session.execute(delete(EntityMention).where(EntityMention.event_id == record.event_id))
     touched: dict[int, Observable] = {}
+    if source and not demo and source.source_type in VULNERABILITY_SOURCES:
+        types = VULNERABILITY_TYPES
 
     for field_name in _fields_to_scan(record):
         text = getattr(record, field_name) or ""
-        iocs = extract_iocs(text)
+        iocs = [i for i in extract_iocs(text) if types is None or i.type in types]
         stats.iocs_found += len(iocs)
         kept, dropped = apply_filters(iocs, lists, demo)
         for reason, count in dropped.items():
@@ -292,7 +301,12 @@ def extract_entities(
     return count
 
 
-def extract_pending(session: Session, lists: FilterLists, limit: int = 200) -> ExtractionStats:
+def extract_pending(
+    session: Session,
+    lists: FilterLists,
+    limit: int = 200,
+    types: frozenset[str] | None = None,
+) -> ExtractionStats:
     """Process records that were never extracted, or whose revision moved on."""
     total = ExtractionStats()
     pending = session.scalars(
@@ -302,7 +316,7 @@ def extract_pending(session: Session, lists: FilterLists, limit: int = 200) -> E
         .limit(limit)
     ).all()
     for record in pending:
-        total.merge(extract_from_record(session, record, lists))
+        total.merge(extract_from_record(session, record, lists, types))
     return total
 
 

@@ -68,7 +68,7 @@ def coordinator():
 def make_source(factory):
     counter = iter(range(1, 1000))
 
-    def build(source_type="cisa_kev", base_url="https://feeds.example.org/kev.json", **fields):
+    def build(source_type="rss", base_url="https://feeds.example.org/kev.json", **fields):
         from urllib.parse import urlsplit
 
         fields.setdefault("source_name", f"source-{next(counter)}")
