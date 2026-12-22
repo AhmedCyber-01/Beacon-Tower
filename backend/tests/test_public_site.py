@@ -30,6 +30,8 @@ def test_only_real_data_and_honest_source_health():
     assert not any(o["is_demo"] for o in data["observables"]["items"])
     assert set(data["observable"]) == {str(o["id"]) for o in data["observables"]["items"]}
     assert {s["source_name"] for s in data["summary"]["sources"]} == set(public_site.SOURCES)
+    detail = next(iter(data["observable"].values()))
+    assert "exploited" in str(detail["score"]).lower()
     assert data["summary"]["recent_errors"], "a feed that failed has to show as failed"
 
 

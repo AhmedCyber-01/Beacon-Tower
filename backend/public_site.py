@@ -24,6 +24,7 @@ from sqlalchemy import event, select, update
 from backend.config import Settings
 from backend.database.db import init_db, make_engine, make_session_factory
 from backend.database.models import Entity, IntelligenceRecord, Observable
+from backend.enrichment.runner import enrich_pending
 from backend.main import create_app
 from backend.processors.ioc_filters import load_lists
 from backend.processors.observables import extract_pending
@@ -125,6 +126,11 @@ def build(transport: Any = None, resolver: Any = None, ca_bundle: str = "") -> d
                     NEWEST_RECORDS,
                     types=TYPES,
                 )
+                session.commit()
+            # External lookups stay off. This only marks CVEs that are in CISA's exploited list.
+            lookup = settings.model_copy(update={"enrich_batch_size": NEWEST_RECORDS * 4})
+            enrich_pending(factory, lookup, MemoryCoordinator())
+            with factory() as session:
                 score_pending(session, settings, utcnow())
                 session.commit()
             data = _answers(TestClient(create_app(settings, engine, seed=False)))
