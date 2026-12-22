@@ -148,7 +148,8 @@ services:
   celery-exporter:
     image: ${CELERY_EXPORTER_IMAGE:-danihodovic/celery-exporter:0.12.2}
     restart: unless-stopped
-    command: ["--port=9808"]
+    # Buckets go up to 10 minutes because that is my task time limit. The default stops at 10 seconds.
+    command: ["--port=9808", "--buckets=0.05,0.1,0.25,0.5,1,2.5,5,10,15,20,30,60,120,300,600"]
     environment:
       CE_BROKER_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
     profiles: [monitoring]
