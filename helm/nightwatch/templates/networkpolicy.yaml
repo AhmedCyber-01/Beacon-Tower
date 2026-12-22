@@ -186,4 +186,22 @@ spec:
             except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
       ports: [{port: 443}]
 {{- end }}
+{{- if .Values.monitoring.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nightwatch.fullname" . }}-celery-exporter
+  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "celery-exporter") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: 9808}]
+  egress:
+    - to:
+        {{- include "nightwatch.peer" (dict "root" . "component" "redis") | nindent 8 }}
+      ports: [{port: 6379}]
+{{- end }}
 {{- end }}

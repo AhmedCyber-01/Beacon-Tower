@@ -1,4 +1,6 @@
 FROM nginxinc/nginx-unprivileged:1.27-alpine
-COPY docker/dashboard/nginx.conf /etc/nginx/conf.d/default.conf
+# The entrypoint fills in API_UPSTREAM at start. Compose calls the API "api", Helm does not.
+ENV API_UPSTREAM=api:8000 NGINX_ENVSUBST_FILTER=API_UPSTREAM
+COPY docker/dashboard/nginx.conf /etc/nginx/templates/default.conf.template
 COPY backend/dashboard/index.html /usr/share/nginx/html/index.html
 COPY backend/dashboard/app.js backend/dashboard/styles.css /usr/share/nginx/html/static/

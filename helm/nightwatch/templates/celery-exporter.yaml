@@ -21,7 +21,7 @@ spec:
       containers:
         - name: exporter
           image: {{ .Values.monitoring.exporter.image }}
-          args: ["--port=9808", "--enable-events"]
+          args: ["--port=9808"]
           ports: [{name: metrics, containerPort: 9808}]
           env:
             - name: CE_BROKER_URL

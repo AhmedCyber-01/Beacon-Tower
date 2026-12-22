@@ -117,7 +117,7 @@ services:
     restart: unless-stopped
     ports: ["127.0.0.1:${NW_DASHBOARD_PORT:-8090}:8080"]  # own port, localhost only
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: [/tmp, "/etc/nginx/conf.d:uid=101,gid=101"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks: [backend, frontend]
@@ -146,9 +146,9 @@ services:
   # The pull step is the only part that touches the internet. The model server itself sits on
   # the internal network, so report text sent to it can not leave this machine.
   celery-exporter:
-    image: ${CELERY_EXPORTER_IMAGE:-danihodovic/celery-exporter:0.10.10}
+    image: ${CELERY_EXPORTER_IMAGE:-danihodovic/celery-exporter:0.12.2}
     restart: unless-stopped
-    command: ["--port=9808", "--enable-events"]
+    command: ["--port=9808"]
     environment:
       CE_BROKER_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
     profiles: [monitoring]

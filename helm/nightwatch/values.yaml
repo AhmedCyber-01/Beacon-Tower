@@ -8,7 +8,8 @@ imagePullSecrets: []
 
 # Secrets. By default the chart creates a Secret with random passwords and API keys the first
 # time (and keeps them on upgrade). To bring your own, create a Secret with the keys
-# POSTGRES_PASSWORD, REDIS_PASSWORD, NW_ADMIN_API_KEY, NW_READ_API_KEY and set existingSecret.
+# POSTGRES_PASSWORD, REDIS_PASSWORD, NW_ADMIN_API_KEY, NW_READ_API_KEY, NW_DATABASE_URL and
+# NW_REDIS_URL, then set existingSecret.
 secrets:
   existingSecret: ""
   postgresPassword: ""
@@ -93,7 +94,7 @@ ollama:
 monitoring:
   enabled: false
   exporter:
-    image: danihodovic/celery-exporter:0.10.10
+    image: danihodovic/celery-exporter:0.12.2
     resources:
       requests: {cpu: 20m, memory: 64Mi}
       limits: {cpu: 200m, memory: 128Mi}
