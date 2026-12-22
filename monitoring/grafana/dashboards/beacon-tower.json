@@ -103,7 +103,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(beacon_tower_http_requests_total{status=~\"5..\"}[5m]))",
+          "expr": "sum(rate(beacon_tower_http_requests_total{status=~\"5..\"}[5m])) or vector(0)",
           "legendFormat": "5xx/s",
           "datasource": {
             "type": "prometheus",
@@ -327,6 +327,8 @@
         {
           "refId": "A",
           "expr": "beacon_tower_sources",
+          "instant": true,
+          "range": false,
           "legendFormat": "{{health}}",
           "datasource": {
             "type": "prometheus",
@@ -335,7 +337,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "displayName": "${__field.labels.health}"
+        },
         "overrides": []
       }
     },
