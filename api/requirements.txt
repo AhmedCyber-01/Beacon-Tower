@@ -1,2 +1,19 @@
-# Vercel looks for the packages next to the function.
--r ../requirements.txt
+# Vercel looks for the packages next to the function. Same pins as ../requirements.txt.
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+SQLAlchemy==2.1.9
+psycopg[binary]==3.3.9
+alembic==1.20.1
+celery==5.7.0
+redis==8.2.0
+httpx==0.29.0
+socksio==1.0.0
+beautifulsoup4==4.15.0
+defusedxml==0.7.1
+packaging==26.4
+stix2==3.0.2
+tldextract==5.4.0
+maxminddb==3.3.0
+prometheus-client==0.27.0

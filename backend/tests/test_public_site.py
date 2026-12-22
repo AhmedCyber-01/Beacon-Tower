@@ -3,6 +3,7 @@
 import importlib
 import threading
 from http.server import HTTPServer
+from pathlib import Path
 
 import httpx
 import pytest
@@ -78,3 +79,10 @@ def test_function_refuses_input_and_hides_error_details(live, monkeypatch):
         assert answer.headers["Cache-Control"] == "no-store"
         assert b"secret" not in answer.content
     assert calls == [1], "a failure is remembered for a few minutes"
+
+
+def test_function_packages_match_the_main_list():
+    def pins(path):
+        return {x for x in Path(path).read_text().splitlines() if "==" in x and x[0] != "#"}
+
+    assert pins("api/requirements.txt") <= pins("requirements.txt")
