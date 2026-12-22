@@ -29,3 +29,6 @@ override.tf.json
 *.pem
 *.key
 kubeconfig*.yaml
+
+# Blender output
+tools/lighthouse/renders/
