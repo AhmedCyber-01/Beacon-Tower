@@ -46,14 +46,14 @@ jobs:
       - name: Build the dashboard image
         run: docker build -f docker/dashboard/Dockerfile -t nightwatch-dashboard:ci .
       - name: Scan the app image, fail on CRITICAL
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: nightwatch-collector:ci
           severity: CRITICAL
           exit-code: "1"
           ignore-unfixed: true
       - name: Scan the dashboard image, fail on CRITICAL
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: nightwatch-dashboard:ci
           severity: CRITICAL
@@ -76,10 +76,41 @@ jobs:
           curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
           ./kubeconform -strict -summary -kubernetes-version 1.30.0 rendered.yaml
 
+  compose:
+    # Starts the real Compose stack with monitoring and checks each piece answers.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write a throwaway .env
+        run: |
+          cp .env.example .env
+          for k in POSTGRES_PASSWORD REDIS_PASSWORD NW_ADMIN_API_KEY NW_READ_API_KEY GRAFANA_ADMIN_PASSWORD; do
+            sed -i "s|^$k=.*|$k=$(openssl rand -hex 16)|" .env
+          done
+      - name: Start the stack
+        run: docker compose --profile monitoring up -d --build --wait --wait-timeout 300
+      - name: Check every service
+        run: |
+          curl -sSf http://127.0.0.1:8001/health
+          curl -sSf http://127.0.0.1:8090/ | grep -q NIGHTWATCH
+          curl -sSf http://127.0.0.1:8090/dashboard-api/summary | head -c 300
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/api/v1/sources)" = 404
+          sleep 60
+          curl -sSf 'http://127.0.0.1:9090/api/v1/query?query=up' | tee up.json
+          python3 -c "import json;r=json.load(open('up.json'))['data']['result'];assert len(r)==3 and all(x['value'][1]=='1' for x in r)"
+          curl -sSf 'http://127.0.0.1:9090/api/v1/query?query=sum(celery_worker_up)' | tee w.json
+          python3 -c "import json;r=json.load(open('w.json'))['data']['result'];assert float(r[0]['value'][1])>=1"
+          PW=$(grep ^GRAFANA_ADMIN_PASSWORD= .env | cut -d= -f2)
+          curl -sSf -u "admin:$PW" http://127.0.0.1:3000/api/dashboards/uid/nightwatch-overview | head -c 200
+          curl -sSf -u "admin:$PW" http://127.0.0.1:3000/api/v1/provisioning/alert-rules | grep -q nw-worker-down
+      - name: Show logs if something went wrong
+        if: failure()
+        run: docker compose --profile monitoring ps -a && docker compose --profile monitoring logs --tail=40
+
   publish:
     # Only on main, and only once everything above is green.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, build-and-scan, helm]
+    needs: [test, build-and-scan, helm, compose, deploy-kind]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -101,8 +132,8 @@ jobs:
 
   deploy-kind:
     # Optional smoke test: install the chart into a throwaway kind cluster inside the runner.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, build-and-scan, helm]
+    if: github.ref == 'refs/heads/main'
+    needs: [helm]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,14 +151,18 @@ jobs:
       - name: helm upgrade --install
         run: |
           helm upgrade --install nightwatch helm/nightwatch -n nightwatch --create-namespace \
-            --set image.tag=ci --set dashboard.image.tag=ci --wait --timeout 6m
+            --set image.tag=ci --set dashboard.image.tag=ci --set monitoring.enabled=true --wait --timeout 6m
       - name: Check the API answers
         run: |
           kubectl -n nightwatch port-forward svc/nightwatch-nightwatch-api 8001:8000 &
+          kubectl -n nightwatch port-forward svc/nightwatch-nightwatch-dashboard 8090:80 &
           sleep 5
           curl -sSf http://127.0.0.1:8001/health
+          curl -sSf http://127.0.0.1:8090/dashboard-api/summary | head -c 300
+          kubectl -n nightwatch get pods
       - name: Show pods if something went wrong
         if: failure()
         run: |
           kubectl -n nightwatch get pods
           kubectl -n nightwatch describe pods | tail -80
+          for d in api worker beat dashboard celery-exporter; do echo "== $d"; kubectl -n nightwatch logs deploy/nightwatch-nightwatch-$d --all-containers --tail=30; done
