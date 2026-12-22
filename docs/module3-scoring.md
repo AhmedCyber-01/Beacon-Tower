@@ -35,7 +35,8 @@ indicator look weak until I paid for API keys.
 **Independent sources.** Two sources count as independent unless one is a repost of the other.
 Module 1 already marks a record whose text matches an earlier record as `duplicate_of`, so I
 skip those. It is a crude test. A source that rewrites someone else's report still counts as a
-second source, and I have no way to see that yet.
+second source, and I have no way to see that yet. The one case I do handle is CISA: all its feeds
+count as one source, because CISA repeating itself is not a second opinion.
 
 **Admiralty letters.** `A` completely reliable down to `E` unreliable, and `F` for "cannot be
 judged". If I have not set a letter on a source, it comes from `base_reliability`

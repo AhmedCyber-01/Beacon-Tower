@@ -332,3 +332,19 @@ def test_score_pending_scores_everything_then_goes_quiet(factory, make_source, s
             session, settings, now + timedelta(seconds=settings.rescore_interval_seconds + 1)
         )
         assert later.scored == 1
+
+
+def test_two_feeds_from_cisa_count_as_one_source(factory, make_source):
+    from backend.scoring.engine import compute_score
+    from backend.utils import utcnow
+
+    raw = "https://raw.githubusercontent.com/cisagov/kev-data/develop/kev.json"
+    for number, address in enumerate((raw, "https://www.cisa.gov/all.xml")):
+        source = make_source("rss", address)
+        ingest(factory, source, text_item(str(number), "Advisory", f"CVE-2024-3400 note {number}"))
+    run_extraction(factory)
+    with factory() as session:
+        (cve,) = session.scalars(select(Observable))
+        result = compute_score(session, cve, utcnow())
+    assert len(result.sources) == 2
+    assert result.components["corroboration"]["detail"] == ["1 independent source(s)"]

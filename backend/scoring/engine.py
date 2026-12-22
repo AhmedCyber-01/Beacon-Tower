@@ -31,7 +31,7 @@ from backend.database.models import (
     Source,
 )
 from backend.scoring.decay import KEV_SLOWDOWN, decay_factor, half_life_days
-from backend.scoring.grades import GRADE_MEANING, GRADE_VALUE, source_grade
+from backend.scoring.grades import GRADE_MEANING, GRADE_VALUE, publisher, source_grade
 
 FORMULA_VERSION = "1"
 DEFAULT_WEIGHTS: dict[str, float] = {
@@ -53,6 +53,7 @@ class SourceView:
     grade: str
     grade_origin: str
     sightings: int
+    publisher: str = ""
 
 
 @dataclass
@@ -82,7 +83,9 @@ def independent_sources(session: Session, observable_id: int) -> list[SourceView
         view = views.get(source.id)
         if view is None:
             letter, origin = source_grade(source)
-            view = views[source.id] = SourceView(source.id, source.source_name, letter, origin, 0)
+            view = views[source.id] = SourceView(
+                source.id, source.source_name, letter, origin, 0, publisher(source)
+            )
         view.sightings += 1
     return sorted(views.values(), key=lambda v: v.id)
 
@@ -175,7 +178,7 @@ def compute_score(
         }
     else:
         components["reliability"] = None
-    n = len(sources)
+    n = len({s.publisher for s in sources})
     components["corroboration"] = {
         "value": CORROBORATION.get(n, 1.0 if n > 4 else 0.0),
         "detail": [f"{n} independent source(s)"],

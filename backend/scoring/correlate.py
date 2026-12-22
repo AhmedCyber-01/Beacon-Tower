@@ -25,7 +25,9 @@ from backend.database.models import (
     IntelligenceRecord,
     Observable,
     ObservableSighting,
+    Source,
 )
+from backend.scoring.grades import publisher
 
 MAX_EVIDENCE = 10
 
@@ -49,6 +51,11 @@ def _record_rows(session: Session, observable_id: int) -> list[tuple[str, int, d
     ]
 
 
+def _publishers(session: Session, source_ids: set[int]) -> int:
+    """How many different organisations are behind these sources."""
+    return len({publisher(s) for i in source_ids if (s := session.get(Source, i))})
+
+
 def _upsert(
     session: Session,
     observable: Observable,
@@ -63,6 +70,7 @@ def _upsert(
     now: datetime,
     expiry: timedelta,
 ) -> EntityLink:
+    publishers = _publishers(session, sources)
     query = select(EntityLink).where(EntityLink.observable_id == observable.id)
     query = query.where(
         EntityLink.entity_id == entity.id if entity else EntityLink.entity_id.is_(None)
@@ -84,7 +92,7 @@ def _upsert(
         )
         session.add(link)
     link.source_ids = sorted(sources)
-    link.source_count = len(sources)
+    link.source_count = publishers
     link.evidence = evidence[:MAX_EVIDENCE]
     link.valid_from = min(link.valid_from, first)
     link.last_seen = max(link.last_seen, last)
@@ -120,7 +128,7 @@ def correlate_observable(
         grouped[entity_id].append((event_id, source_id, seen_at, snippet))
     for entity_id, items in grouped.items():
         sources = {i[1] for i in items}
-        if len(sources) < min_sources:
+        if _publishers(session, sources) < min_sources:
             continue
         entity = session.get(Entity, entity_id)
         if entity is None:
@@ -157,7 +165,7 @@ def correlate_observable(
         for cve_id, items in by_cve.items():
             sources = {i[1] for i in items}
             target = session.get(Observable, cve_id)
-            if len(sources) < min_sources or target is None:
+            if _publishers(session, sources) < min_sources or target is None:
                 continue
             evidence = [
                 {"event_id": e, "source_id": s, "snippet": snip}

@@ -7,6 +7,8 @@ not, it is derived from ``base_reliability`` so a fresh install still scores sen
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from backend.database.models import Source
 
 GRADES = ("A", "B", "C", "D", "E", "F")
@@ -34,6 +36,16 @@ def grade_from_rating(rating: float) -> str:
     if rating >= 0.40:
         return "D"
     return "E"
+
+
+def publisher(source: Source) -> str:
+    """Who is behind a source. Two CISA feeds repeating each other is not a second opinion."""
+    parts = urlsplit(source.base_url)
+    if not source.is_demo and (
+        parts.hostname == "www.cisa.gov" or parts.path.lower().startswith("/cisagov/")
+    ):
+        return "CISA"
+    return f"source {source.id}"
 
 
 def source_grade(source: Source) -> tuple[str, str]:
