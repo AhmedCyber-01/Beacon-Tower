@@ -20,9 +20,11 @@ My first version was a normal dark dashboard with cards in a row. It worked, but
 
 ## How it works
 - The page is plain JavaScript (hash routes like `#/indicators/12`), no framework. `app.js` does the pages, `lighthouse.js` does the sea and `scene.js` does the slab field.
-- The sea scene starts from a finished render with its depth, surface direction and colour saved as images (`lighthouse/*.webp`). A shader uses those to light it live, so the beam, fog, buoy lights and water are calculated every frame while the detail stays that of a full render. The camera can lean and push in, but it can't go round the back, which is why the slab field has a modelled tower.
+- The sea scene is a set of finished layers that I render once in Blender: sky, an 8 second loop of moving water, the island with the tower, the buoys, their lights, and 96 positions of the lamp's beam (`lighthouse/`). The page only stacks and plays them. The camera can push in, but it can't go round the back, which is why the slab field has its own modelled tower.
+- My first version lit the scene live with a shader. It looked fine on a graphics card, but I run this in a Kali virtual machine without one. There it dropped to about 2 frames a second and lowered its own resolution until the tower was a blur. Playing finished layers fixed both.
+- The scripts that build and render the lighthouse are in `tools/lighthouse/`. They need `pip install bpy OpenEXR pillow` and ffmpeg.
 - There are nine buoys. Sources that are switched on get one first, and all demo feeds share one, labelled DEMO DATA.
-- Only the scene on screen is drawn, and both drop their resolution by themselves on a slow machine.
+- Only the scene on screen is drawn. When the browser has no graphics card, the slab field draws fewer pixels while something moves, then one sharp picture, and then nothing until something changes again.
 - The 3D uses three.js 0.188.0. I bundled only the parts I use into `vendor/three.min.js` and serve it myself, along with the two fonts (Archivo and Spline Sans Mono). Nothing loads from another site, so the CSP stays strict. Their licences are next to the files.
 - It only calls `GET /dashboard-api/...`. Those routes return counts, scores, evidence and links, and nothing that can change data.
 - All text from the API goes in with `textContent`. There is no `innerHTML` and no `eval`, and a test fails if one shows up. The CSP also blocks inline scripts.
@@ -37,7 +39,7 @@ I wanted the page on its own port and I didn't want to expose the whole API. ngi
 
 ## Trade-offs
 - No login is fine for `127.0.0.1`. Before putting this on a network I'd set `NW_DASHBOARD_OPEN_READ=false` and put real authentication in front.
-- 3D costs more than a flat page: about 600 KB of JavaScript before gzip plus 680 KB of images, and the GPU is busy while the tab is open. It stops drawing when the tab is hidden.
+- It costs more than a flat page: about 600 KB of JavaScript before gzip, plus about 3.6 MB of images and video for the lighthouse. It stops when the tab is hidden.
 - With only a few actors the floating markers are easy to read. With dozens they would overlap, so the text list next to the scene is what I rely on for exact values.
 - Polling every 15 s is simpler than websockets and good enough here.
 - The nginx image is built, scanned and started in GitHub Actions on every push.
