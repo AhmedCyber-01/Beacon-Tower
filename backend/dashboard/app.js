@@ -72,11 +72,11 @@ function panel(title, tag, ...body) {
   if (tag) head.appendChild(el("span", tag, "tag"));
   return add(el("section", undefined, "panel"), head, ...body);
 }
-function pageHead(eyebrow, title, sub) {
+function pageHead(eyebrow, title, sub, isLive = true) {
   const left = add(el("div"), el("div", eyebrow, "eyebrow"), el("h1", title));
   if (sub) left.appendChild(el("p", sub, "sub"));
   const live = add(el("div", undefined, "live"), el("span", undefined, "dot"), el("span", "LIVE · REFRESHES EVERY 15 S"));
-  return add(el("header", undefined, "head"), left, live);
+  return add(el("header", undefined, "head"), left, isLive ? live : null);
 }
 function tile(label, value, note) {
   const t = add(el("div", undefined, "tile"), el("small", label), el("b", value));
@@ -139,7 +139,7 @@ async function indicators() {
   const page = await api(`/observables?${params}`);
   const search = el("input"); search.placeholder = "Search value…"; search.value = state.q; search.maxLength = 200;
   const type = el("select");
-  for (const v of ["", "ipv4", "domain", "url", "sha256", "md5", "email", "cve"]) {
+  for (const v of ["", "ipv4", "domain", "url", "ipv6", "sha256", "sha1", "md5", "email", "cve", "btc"]) {
     const o = el("option", v || "All types"); o.value = v; type.appendChild(o);
   }
   type.value = state.type;
@@ -175,11 +175,11 @@ async function indicatorDetail(id) {
   const score = o.score || {};
   const comps = score.components || {};
   const bars = el("div");
-  for (const name of ["reliability", "corroboration", "recency", "enrichment", "kev_boost", "epss_boost"]) {
+  for (const name of ["reliability", "corroboration", "recency", "enrichment"]) {
     const c = comps[name];
     const v = c && typeof c === "object" ? c.value : c;
     if (typeof v !== "number") continue;
-    const pct = Math.max(0, Math.min(100, name.endsWith("boost") ? v * 4 : v * 100));
+    const pct = Math.max(0, Math.min(100, v * 100));
     const bar = add(el("div", undefined, "bar"), add(el("i"))); bar.firstChild.style.width = `${pct}%`;
     add(bars, add(el("div", undefined, "bar-row"), el("span", name.replace("_", " ")), bar, el("span", v.toFixed ? v.toFixed(2) : v, "mono")));
   }
@@ -188,7 +188,7 @@ async function indicatorDetail(id) {
     el("small", score.scored_at ? `Scored ${when(score.scored_at)} · ${score.formula_version || ""}` : "Not scored yet", "muted"), bars);
   const links = o.links.map(l => tr([el("span", l.kind, "badge"), l.target_name, l.source_count, l.valid_to ? "expired" : "active"],
     l.target_type === "entity" ? () => go(`actors/${l.target_id}`) : null));
-  const attack = o.attack.map(a => tr([cell(a.technique_id, "mono"), a.name, a.tactic, cell(a.snippet, "muted")]));
+  const attack = o.attack.map(a => tr([cell(a.technique_id, "mono keep"), cell(a.name, "keepword"), cell(a.tactic, "keepword"), cell(a.snippet, "muted")]));
   const sightings = o.sightings.slice(0, 10).map(s => add(el("div", undefined, "quote"), el("div", s.snippet), el("small", `${s.source_name} · ${when(s.seen_at)}`, "muted")));
   const sightBox = el("div"); sightings.length ? add(sightBox, ...sightings) : sightBox.appendChild(el("div", "No sightings.", "empty"));
   mount(
@@ -221,7 +221,7 @@ async function actorDetail(id) {
     () => go(`indicators/${i.observable_id}`)));
   const tech = e.techniques.map(t => tr([cell(t.technique_id, "mono"), t.name, t.tactic, t.records]));
   const graphBtn = el("a", "Show in graph", "btn"); graphBtn.href = `#/graph/${e.id}`;
-  mount(add(el("div"), back), pageHead(e.kind, e.name, undefined), add(el("div"), demoBadge(e.is_demo), graphBtn),
+  mount(add(el("div"), back), pageHead(e.kind, e.name, undefined), add(el("div", undefined, "badges"), demoBadge(e.is_demo), graphBtn),
     add(el("div", undefined, "grid"),
       add(el("div"), panel("Details", null, kv), panel("ATT&CK techniques", null, table(["Id", "Name", "Tactic", "Records"], tech, "None mapped."))),
       panel("Linked indicators", "2+ SOURCES", table(["Score", "Type", "Value", "Sources"], ind, "No corroborated indicators."))));
@@ -256,7 +256,7 @@ async function graphView(entityId) {
   for (const n of g.nodes) {
     const p = pos[n.id]; if (!p) continue;
     const isEntity = n.id.startsWith("e");
-    const group = svg("g", { class: "node", tabindex: 0, style: "cursor:pointer" });
+    const group = svg("g", { class: "node", tabindex: 0 });
     group.appendChild(svg("circle", { cx: p.x, cy: p.y, r: isEntity ? 15 : 7, fill: isEntity ? (KIND_COLOR[n.kind] || "#e0334c") : "#1c1217", stroke: isEntity ? "#fff" : "#e0334c", "stroke-width": isEntity ? 1.5 : 1 }));
     const label = n.label.length > 30 ? `${n.label.slice(0, 29)}…` : n.label;
     group.appendChild(svg("text", { x: p.x, y: p.y + (isEntity ? 30 : 20), "text-anchor": "middle", fill: isEntity ? "#efe6e9" : "#9a8a90", "font-size": isEntity ? 12 : 10 }, label));
@@ -269,7 +269,7 @@ async function graphView(entityId) {
   for (const [k, c] of Object.entries(KIND_COLOR)) { const i = el("i"); i.style.background = c; add(legend, add(el("span"), i, document.createTextNode(k))); }
   legend.appendChild(el("span", "Line thickness = number of independent sources. Dashed = expired."));
   const anyDemo = g.nodes.some(n => n.is_demo);
-  mount(pageHead("Graph", "Who is linked to what", "Only links that 2+ independent sources agreed on are drawn."),
+  mount(pageHead("Graph", "Who is linked to what", "Only links that 2+ independent sources agreed on are drawn.", false),
     anyDemo ? add(el("p"), demoBadge(true), document.createTextNode(" Some of these nodes come from demo data.")) : null,
     g.nodes.length ? add(el("div", undefined, "graph-wrap"), canvas) : el("div", "No corroborated links yet. They show up once two sources mention the same indicator and actor.", "empty"),
     legend);

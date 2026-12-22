@@ -85,3 +85,7 @@ svg.graph{width:100%;height:620px;display:block}
 .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);margin:10px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .empty{color:var(--muted);padding:18px 4px}
+svg.graph .node{cursor:pointer}
+.badges{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.keep{white-space:nowrap}
+.keepword{overflow-wrap:normal}
