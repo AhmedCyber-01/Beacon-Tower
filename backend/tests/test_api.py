@@ -183,13 +183,21 @@ def test_dashboard_files_are_all_self_hosted(client):
     for path in (
         "scene.js",
         "lighthouse.js",
-        "lighthouse/base.webp",
-        "lighthouse/depth.webp",
+        "lighthouse/layout.js",
+        "lighthouse/sky.webp",
+        "lighthouse/island.webp",
+        "lighthouse/buoys.webp",
+        "lighthouse/beam.webp",
+        "lighthouse/on.webp",
+        "lighthouse/failing.webp",
+        "lighthouse/still.webp",
+        "lighthouse/water.webm",
         "vendor/three.min.js",
         "fonts/archivo.woff2",
         "styles.css",
     ):
         assert client.get(f"/static/{path}").status_code == 200, path
+    assert "media-src 'self'" in client.get("/dashboard").headers["Content-Security-Policy"]
     for name in ("scene.js", "lighthouse.js"):
         script = client.get(f"/static/{name}").text
         assert "innerHTML" not in script and "eval(" not in script

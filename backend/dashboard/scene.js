@@ -101,9 +101,21 @@ function buildTower() {
   return { group, lens };
 }
 
+// True when the browser draws 3D on the processor, as it does in most virtual machines.
+function softwareOnly() {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  if (!gl) return false;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+
 export function createScene(canvas, labels, { onPick, onHover }) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const still = () => calm.matches || lite; // arrive at once instead of animating
+  let lite = softwareOnly(); // no graphics card: draw only when something changes
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !lite, preserveDrawingBuffer: lite, powerPreference: "high-performance" });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
   renderer.shadowMap.enabled = true;
@@ -176,6 +188,8 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   let strata = null;
   let entityMarks = [];
   let mode = "indicators";
+  let sharp = false, drawn = 0, stirred = true, fade = false; // lite mode only
+  const stir = () => { stirred = true; };
   const dummy = new T.Object3D();
   const tint = new T.Color();
 
@@ -238,7 +252,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
     const { out, names } = place(items);
     slabs = out.map((s, i) => {
       const old = before.get(s.item.id);
-      return { ...s, i, full: heightOf(s.item.confidence), h: old ? old.h : 0.01, lift: old ? old.lift : 0, wait: old || calm.matches ? 0 : Math.hypot(s.x, s.z) * 0.07 };
+      return { ...s, i, full: heightOf(s.item.confidence), h: old ? old.h : 0.01, lift: old ? old.lift : 0, wait: old || still() ? 0 : Math.hypot(s.x, s.z) * 0.07 };
     });
     byId = new Map(slabs.map(s => [s.item.id, s]));
     const n = Math.max(1, slabs.length);
@@ -297,8 +311,8 @@ export function createScene(canvas, labels, { onPick, onHover }) {
       const shown = !match || match.has(s.item.id);
       const goal = s.wait > 0 ? 0.01 : strata && strata.id === s.item.id ? 0.001 : shown ? s.full : 0.05;
       const lift = s.item.id === hoverId && focusId === null ? 0.35 : 0;
-      if (calm.matches || goal === 0.001) s.h = goal; else s.h = damp(s.h, goal, 5.5, dt);
-      s.lift = damp(s.lift, lift, 14, dt);
+      if (still() || goal === 0.001) s.h = goal; else s.h = damp(s.h, goal, 5.5, dt);
+      s.lift = damp(s.lift, lift, still() ? 999 : 14, dt);
       if (Math.abs(s.h - goal) > 0.002 || Math.abs(s.lift - lift) > 0.002) moving = true;
       dummy.position.set(s.x, s.lift, s.z);
       dummy.rotation.set(0, s.ry, 0);
@@ -354,7 +368,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
       y += h;
       return part;
     });
-    strata = { id, group, parts: made, t: calm.matches ? 9 : 0 };
+    strata = { id, group, parts: made, t: still() ? 9 : 0 };
     field.add(group);
     settling = true;
   }
@@ -367,6 +381,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   const small = () => innerWidth < 860;
 
   function applyView() {
+    stirred = fade = true;
     const fit = Math.max(1, (small() ? 1.75 : 1) * (extent / 9));
     const views = {
       indicators: { x: 0, y: 1, z: 0, r: 36 * fit, az: 0.95, pol: 0.82, ox: 0.23, oy: 0 },
@@ -381,7 +396,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
     }
     if (small()) { want.ox = 0; want.oy = -0.03; want.r *= 0.86; }
     drag.az = drag.pol = 0;
-    if (calm.matches) Object.assign(cam, want);
+    if (still()) Object.assign(cam, want);
   }
   function setView(name, id = null) {
     mode = name;
@@ -405,8 +420,9 @@ export function createScene(canvas, labels, { onPick, onHover }) {
     drag.az -= dx * 0.005;
     drag.pol = Math.max(-0.6, Math.min(0.25, drag.pol - dy * 0.003));
     drag.x = e.clientX; drag.y = e.clientY;
+    stir();
   });
-  const release = () => { drag.on = false; };
+  const release = () => { if (drag.moved) stir(); drag.on = false; };
   canvas.addEventListener("pointerup", e => {
     if (drag.moved < 6) {
       mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / canvas.clientHeight) * 2 + 1);
@@ -430,12 +446,12 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   let W = 0, H = 0, quality = 1, slow = 0, frames = 0, active = false;
   function resize(reframe = true) {
     W = innerWidth; H = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75) * quality);
+    renderer.setPixelRatio(lite ? (sharp ? 1.75 : drag.on ? 0.5 : 1) : Math.min(devicePixelRatio || 1, 1.75) * quality);
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     if (reframe) applyView();
   }
-  addEventListener("resize", () => resize());
+  addEventListener("resize", () => { resize(); stir(); });
 
   const v = new T.Vector3();
   function pin(node, x, y, z, dx = 0) {
@@ -445,14 +461,26 @@ export function createScene(canvas, labels, { onPick, onHover }) {
     node.style.transform = `translate3d(${((v.x + 1) * W) / 2 + dx}px, ${((1 - v.y) * H) / 2}px, 0) translateY(-50%)`;
   }
 
+  // Lite mode: fade the last picture out over the new one, which any machine can do smoothly.
+  const past = document.createElement("canvas");
+  past.className = "ghost";
+  if (lite) canvas.after(past);
+  function ghost() {
+    if (!drawn || !canvas.width) return;
+    past.width = W; past.height = H;
+    past.getContext("2d").drawImage(canvas, 0, 0, W, H);
+    past.getAnimations().forEach(a => a.cancel());
+    past.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "cubic-bezier(.23,1,.32,1)" });
+  }
+
   let beamAng = 0.6, beamR = 7, last = performance.now(), clock = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || !active) { last = now; slow = frames = 0; return; }
     // Draw fewer pixels on slow machines instead of dropping frames.
     slow += Math.min(0.5, (now - last) / 1000); frames += 1;
-    if (frames === 24) { if (slow / frames > 1 / 28 && quality > 0.4 && !calm.matches) { quality *= 0.78; resize(false); } slow = frames = 0; }
-    const dt = calm.matches ? 1 : Math.min(0.05, (now - last) / 1000); // reduced motion: arrive at once
+    if (frames === 24) { if (!lite && slow / frames > 1 / 28 && !still()) { if (quality > 0.65) quality *= 0.85; else { lite = true; stir(); } resize(false); } slow = frames = 0; }
+    const dt = still() ? 1 : Math.min(0.05, (now - last) / 1000); // reduced motion: arrive at once
     last = now;
     clock += dt;
     if (!slabMesh) return;
@@ -463,13 +491,23 @@ export function createScene(canvas, labels, { onPick, onHover }) {
       if (id !== hoverId) { setHover(id); onHover(id); }
       canvas.style.cursor = id !== null ? "pointer" : "grab";
     }
+    if (lite) {
+      // Nothing changed: keep the picture. A moment after a change, draw it once more in full detail.
+      const refine = !sharp && !drag.on && now - drawn > 450;
+      if (!stirred && !settling && !refine) return;
+      if (fade && !drag.on) { ghost(); fade = false; }
+      stirred = false;
+      sharp = refine && !settling;
+      drawn = now;
+      resize(false);
+    }
     if (settling || hoverId !== null || strata) writeSlabs(dt);
 
-    const rate = calm.matches ? 999 : 2.6;
+    const rate = still() ? 999 : 2.6;
     for (const k of ["x", "y", "z", "r", "ox", "oy"]) cam[k] = damp(cam[k], want[k], rate, dt);
-    const drift = calm.matches ? 0 : Math.sin(clock * 0.12) * 0.07;
-    cam.az = dampAngle(cam.az, want.az + drag.az + drift + (calm.matches ? 0 : lean.x * -0.07), drag.on ? 14 : rate, dt);
-    cam.pol = damp(cam.pol, Math.min(1.48, want.pol + drag.pol + (calm.matches ? 0 : lean.y * -0.03)), drag.on ? 14 : rate, dt);
+    const drift = still() ? 0 : Math.sin(clock * 0.12) * 0.07;
+    cam.az = dampAngle(cam.az, want.az + drag.az + drift + (still() ? 0 : lean.x * -0.07), drag.on ? 14 : rate, dt);
+    cam.pol = damp(cam.pol, Math.min(1.48, want.pol + drag.pol + (still() ? 0 : lean.y * -0.03)), drag.on ? 14 : rate, dt);
     camera.position.set(cam.x + cam.r * Math.sin(cam.pol) * Math.sin(cam.az), Math.max(0.6, cam.y + cam.r * Math.cos(cam.pol)), cam.z + cam.r * Math.sin(cam.pol) * Math.cos(cam.az));
     camera.lookAt(cam.x, cam.y, cam.z);
     // Moonlight comes over the viewer's left shoulder, so the near faces never go black.
@@ -481,11 +519,11 @@ export function createScene(canvas, labels, { onPick, onHover }) {
     // The lamp follows the pointer, else the open indicator, else it keeps its slow round.
     const aim = byId.get(hoverId) || byId.get(focusId) || (litEntity !== null && byId.get(links.find(l => l.entity === litEntity)?.slab));
     if (aim) {
-      beamAng = dampAngle(beamAng, Math.atan2(aim.x, aim.z), calm.matches ? 999 : 6, dt);
-      beamR = damp(beamR, Math.hypot(aim.x, aim.z), 6, dt);
+      beamAng = dampAngle(beamAng, Math.atan2(aim.x, aim.z), still() ? 999 : 6, dt);
+      beamR = damp(beamR, Math.hypot(aim.x, aim.z), still() ? 999 : 6, dt);
     } else {
-      if (!calm.matches) beamAng += dt * 0.28;
-      beamR = damp(beamR, extent * 0.72, calm.matches ? 999 : 2, dt);
+      if (!still()) beamAng += dt * 0.28;
+      beamR = damp(beamR, extent * 0.72, still() ? 999 : 2, dt);
     }
     beam.target.position.set(Math.sin(beamAng) * beamR, aim ? aim.full * 0.35 : 0.4, Math.cos(beamAng) * beamR);
     tower.lens.rotation.y = beamAng;
@@ -493,12 +531,12 @@ export function createScene(canvas, labels, { onPick, onHover }) {
 
     for (const l of links) {
       const on = mode === "graph" ? 0.85 : l.entity === litEntity || l.slab === focusId || l.slab === hoverId ? 1 : mode === "actors" ? 0.28 : 0.07;
-      l.on = damp(l.on, on, 7, dt);
+      l.on = damp(l.on, on, still() ? 999 : 7, dt);
       l.line.material.opacity = l.on;
     }
     for (const e of entityMarks) {
-      if (!calm.matches) e.mark.rotation.y = clock * 0.5;
-      e.mark.scale.setScalar(damp(e.mark.scale.x, e.node.ref === litEntity ? 1.8 : 1, 9, dt));
+      if (!still()) e.mark.rotation.y = clock * 0.5;
+      e.mark.scale.setScalar(damp(e.mark.scale.x, e.node.ref === litEntity ? 1.8 : 1, still() ? 999 : 9, dt));
       if (e.label) pin(e.label, e.at.x, e.at.y + 0.75, e.at.z);
     }
     for (const m of signs) m.rotation.y = cam.az;
@@ -517,9 +555,9 @@ export function createScene(canvas, labels, { onPick, onHover }) {
     renderer.render(scene, camera);
   }
 
-  function setHover(id) { hoverId = id !== null && byId.has(id) ? id : null; settling = true; }
-  function setEntity(ref) { litEntity = ref; }
-  function setMatch(ids) { match = ids; settling = true; }
+  function setHover(id) { stir(); hoverId = id !== null && byId.has(id) ? id : null; settling = true; }
+  function setEntity(ref) { litEntity = ref; stir(); }
+  function setMatch(ids) { stir(); match = ids; settling = true; }
   function labelEntities(on) {
     for (const e of entityMarks) {
       e.label?.remove(); e.label = null;
@@ -532,5 +570,5 @@ export function createScene(canvas, labels, { onPick, onHover }) {
   }
   resize();
   requestAnimationFrame(frame);
-  return { setData, setView, setHover, setEntity, setMatch, setStrata, labelEntities, setActive: on => { active = on; labels.hidden = !on; } };
+  return { setData, setView, setHover, setEntity, setMatch, setStrata, labelEntities, setActive: on => { active = on; stir(); labels.hidden = !on; } };
 }

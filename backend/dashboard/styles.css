@@ -23,9 +23,17 @@ main:focus{outline:0}
 .stage{position:fixed;inset:0;width:100%;height:100dvh;display:block;touch-action:pan-y;opacity:0;visibility:hidden;transition:opacity 700ms ease,visibility 0s 700ms}
 [data-scene=field] #field,[data-scene=sea] #sea.ready{opacity:1;visibility:visible;transition:opacity 700ms ease,visibility 0s}
 #field{cursor:grab}#field:active{cursor:grabbing}
-#sea{cursor:crosshair}
+#sea{cursor:crosshair;overflow:hidden;background:var(--night)}#sea.over{cursor:pointer}
+.picture{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none}
+.layer{position:absolute;pointer-events:none}.sky{inset:0;width:100%;height:100%}.beam{z-index:1}.beam.near{z-index:3}.island{z-index:2}.island~.layer{z-index:4}
+.picture video{object-fit:fill;opacity:0;transition:opacity 900ms ease}.picture video.playing{opacity:1}
+.buoy{transform-origin:50% 90%;animation:bob 5.6s ease-in-out infinite alternate}.bob1{animation-duration:6.7s;animation-delay:-3s}.bob2{animation-duration:4.9s;animation-delay:-1.4s}
+.alarm-light{animation:alarm 900ms ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(-1.1%) rotate(-1.3deg)}to{transform:translateY(1.1%) rotate(1.3deg)}}
+@keyframes alarm{to{opacity:.45}}
+.ghost{position:fixed;inset:0;width:100%;height:100dvh;opacity:0;pointer-events:none}[data-scene=sea] .ghost{display:none}
 .nofield #field,.nosea #sea{display:none}
-.nosea [data-scene=sea]{background:var(--night) url(lighthouse/base.webp) 100% 50%/cover fixed no-repeat}
+.nosea [data-scene=sea]{background:var(--night) url(lighthouse/still.webp) 100% 50%/cover fixed no-repeat}
 #tag{position:fixed;z-index:3;left:0;top:0;pointer-events:none;opacity:0;transition:opacity 180ms ease;background:#0c1115;border:1px solid #273036;border-radius:8px;padding:9px 13px;font-size:14px;line-height:1.4;width:max-content;max-width:240px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 #tag.show{opacity:1}#tag b{font-weight:600;display:block}#tag span{color:var(--soft)}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
@@ -137,6 +145,7 @@ td.num,th.num{text-align:right;padding-right:26px;font-variant-numeric:tabular-n
   .stage{position:absolute;height:62svh}
   .nosea [data-scene=sea]{background-size:auto 62svh;background-attachment:scroll}
   #tag{position:absolute;top:76px}
+  .ghost{position:absolute;height:62svh}
   #sea{top:76px;height:calc(62svh - 40px)}
   #labels{height:62svh;bottom:auto}
   #view{position:relative;inset:auto;padding-top:54svh}
