@@ -58,7 +58,7 @@ Deployment options: Docker Compose (default), Helm on kind/k3d/k3s, or Terraform
 | Celery app, tasks, Redis locks | `backend/scheduler/` |
 | Run-one-job logic, source service, dashboard stats | `backend/services/` |
 | REST API | `backend/api/`, `backend/main.py` |
-| Dashboard (plain HTML/JS, no framework) | `backend/dashboard/` |
+| Dashboard (plain JS and three.js, no framework) | `backend/dashboard/` |
 | Tests | `backend/tests/` |
 | Docker | `Dockerfile`, `docker-compose.yml`, `docker/tor/` |
 | Synthetic sample records | `data/sample_intelligence.json` |
@@ -399,7 +399,7 @@ See `docs/ARCHITECTURE.md` for the design notes.
 
 ## Module 6: dashboard
 
-I added a read-only dashboard (live feed, indicators, actors, graph, collector health). No login, own port.
+I added a read-only 3D dashboard. Every indicator is a slab, and the taller it is the higher its confidence. Opening one splits it into the parts of its score. No login, own port.
 
 ```mermaid
 flowchart LR
