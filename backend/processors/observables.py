@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -138,6 +139,14 @@ def _refresh_totals(session: Session, observable: Observable) -> None:
     observable.is_demo = not real
 
 
+def _lists_vulnerabilities(source: Source) -> bool:
+    # CISA's news feed repeats the same advisories, with version numbers and patch file hashes.
+    return (
+        source.source_type in VULNERABILITY_SOURCES
+        or urlsplit(source.base_url).hostname == "www.cisa.gov"
+    )
+
+
 def extract_from_record(
     session: Session,
     record: IntelligenceRecord,
@@ -162,7 +171,7 @@ def extract_from_record(
     )
     session.execute(delete(EntityMention).where(EntityMention.event_id == record.event_id))
     touched: dict[int, Observable] = {}
-    if source and not demo and source.source_type in VULNERABILITY_SOURCES:
+    if source and not demo and _lists_vulnerabilities(source):
         types = VULNERABILITY_TYPES
 
     for field_name in _fields_to_scan(record):

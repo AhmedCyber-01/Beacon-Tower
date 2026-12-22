@@ -193,7 +193,8 @@ def normalise_url(value: str) -> str | None:
 
 _URL = re.compile(r"\b(?:https?|ftp)://[^\s<>\"'`\\^{}|]{3,2048}", re.I)
 _URL_TRAILING = ".,;:!?)]}>'\""
-_IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
+# "10.1.2.0/24" is a whole network, so it is skipped instead of being read as one address.
+_IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d|/\d{1,2}(?![\w.]))")
 _IPV6 = re.compile(
     r"(?<![\w:.])(?:[0-9a-fA-F]{0,4}:){2,7}(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F]{0,4})(?![\w:]|\.\d)"
 )

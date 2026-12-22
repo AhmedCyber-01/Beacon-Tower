@@ -172,3 +172,12 @@ def test_extraction_can_be_limited_to_some_types(factory, make_source):
     with factory() as session:
         extract_pending(session, LISTS, types=frozenset({"ipv4"}))
         assert [o.value for o in session.scalars(select(Observable))] == ["91.214.124.9"]
+
+
+def test_a_network_range_is_not_read_as_one_address(factory, make_source):
+    text = "Scans from 91.92.47.0/24 and 91.92.40.12, then 45.148.10.7."
+    ingest(factory, make_source(), text_item("1", "Diary", text))
+    extract_all(factory)
+    with factory() as session:
+        found = {o.value for o in session.scalars(select(Observable))}
+    assert found == {"91.92.40.12", "45.148.10.7"}
