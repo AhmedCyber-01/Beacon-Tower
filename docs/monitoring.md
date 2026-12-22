@@ -30,8 +30,12 @@ API request rate, p50/p95 latency, 5xx errors, queue depth, succeeded vs failed 
 ## Trade-offs / honest notes
 - I pinned the images by version (Prometheus 2.55.1, Grafana 11.3.0, celery-exporter 0.12.2).
 - Container health (CPU/memory per container) needs cAdvisor, which I left out. The "container health" panels are the API, worker, and database being up.
+- I tested the worker alert by stopping the worker. It fired after 2 minutes in both Prometheus and Grafana, and cleared once the worker was back.
+- celery-exporter's default timing buckets stop at 10 seconds, so my slower collection jobs all showed up as 10. I raised the limit to 10 minutes, which is my task time limit.
 - Metrics from the database are recomputed on each scrape; that's fine for this size.
 - GitHub Actions starts this stack on every push and checks that all Prometheus targets are up and that Grafana loaded the dashboard and the alert rule.
 
 ## Screenshot
-Grafana dashboard → `docs/screenshots/grafana-dashboard.png`
+![My Grafana dashboard](screenshots/grafana-dashboard.png)
+
+I took this during a test run with the CISA sources that are hosted on GitHub. The API requests are test traffic I sent myself.
