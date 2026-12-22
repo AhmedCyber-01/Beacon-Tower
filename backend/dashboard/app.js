@@ -3,6 +3,7 @@
 import { BUOYS, createLighthouse } from "./lighthouse.js";
 import { createScene, PART_COLORS } from "./scene.js";
 
+const FROZEN = document.documentElement.hasAttribute("data-demo"); // the public demo has no server behind it
 const REFRESH_MS = 15000;
 const PAGE = 100;
 const MAX_SLABS = 400;
@@ -43,6 +44,7 @@ function ago(iso) {
 const time = iso => el("time", { datetime: iso, title: iso ? new Date(iso).toLocaleString() : null, text: ago(iso) });
 const go = path => { location.hash = `#/${path}`; };
 async function api(path) {
+  if (FROZEN) return (await import("./demo-api.js")).demoApi(path);
   const res = await fetch(`/dashboard-api${path}`, { cache: "no-store" });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(typeof body.detail === "string" ? body.detail : `the server answered ${res.status}`), { status: res.status });
@@ -217,6 +219,7 @@ function groupSources(sources) {
   const real = sources.filter(s => !s.is_demo).sort((a, b) => b.enabled - a.enabled || a.source_name.localeCompare(b.source_name)).map(tidy);
   const fake = sources.filter(s => s.is_demo).map(tidy);
   if (!fake.length) return real;
+  if (FROZEN) return [...real, ...fake.map(s => ({ ...s, demo: true }))]; // room for a buoy each
   const state = fake.some(s => s.state === "failing") ? "failing" : fake.some(s => s.state === "on") ? "on" : "off";
   real.splice(BUOYS.length - 1, 0, {
     name: "Synthetic feeds", demo: true, state, health: state === "on" ? "on" : state,
@@ -243,7 +246,7 @@ function pinBuoy(i) {
 
 function sourcesPage() {
   const s = store.summary, list = shownSources();
-  const on = list.filter(x => x.state !== "off" && !x.demo).length + (list.find(x => x.demo)?.state === "on" ? 1 : 0);
+  const on = list.filter(x => x.state !== "off").length;
   const failing = list.filter(x => x.state === "failing").length;
   const cells = (...c) => el("tr", {}, ...c.map(([v, cls]) => el("td", { class: cls }, v)));
   const head = (...c) => el("thead", {}, el("tr", {}, ...c.map(([v, cls]) => el("th", { class: cls, text: v }))));
@@ -380,6 +383,6 @@ async function start() {
     });
   } catch { noSea(); }
   await refresh();
-  setInterval(refresh, REFRESH_MS);
+  if (!FROZEN) setInterval(refresh, REFRESH_MS);
 }
 start();

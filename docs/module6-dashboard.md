@@ -46,3 +46,11 @@ I wanted the page on its own port and I didn't want to expose the whole API. ngi
 
 ## What I'd improve
 Server-sent events for the live feed, better spacing for the actor markers, and testing it on a range of real phones. I've only checked the phone layout in an emulated browser.
+
+## The public demo on Vercel
+I wanted a link I can share, but the full project can't run on Vercel: it needs Postgres, Redis and workers that stay on all the time. So the public site is the same dashboard with one saved file of DEMO DATA instead of the API.
+
+- `python -m scripts.export_demo_site` fills a throwaway database with my synthetic samples and saves what the dashboard would get from the API. It never touches my real database, and it stops if it finds anything that isn't demo data.
+- `deploy/vercel/build.sh` puts the page and that file in `public/`, and `vercel.json` tells Vercel to serve that folder with the same security headers as my nginx container.
+- `demo-api.js` does the searching and paging in the browser, because there is no server behind the demo. The normal dashboard never loads it.
+- A banner on every page says the data is made up. The times are from the day I saved the file, so they get older.
