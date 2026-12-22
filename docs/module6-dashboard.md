@@ -53,6 +53,7 @@ It's live at https://beacon-tower-lac.vercel.app. The full project can't run the
 - `backend/public_site.py` runs my normal collectors, extraction and scoring on a throwaway SQLite file and saves the dashboard's answers as one JSON file. It uses four feeds that need no key: CISA KEV, CISA ICS advisories, CISA advisories and the SANS Internet Storm Center.
 - `deploy/vercel/build.sh` does that when the site is built, so the page opens straight away with real data. If every feed is down the build fails on purpose, and the last working site stays up.
 - `api/live.py` does the same on request, so the page can swap in newer data. Vercel keeps the answer for an hour, so the feeds aren't hit once per visitor.
+- I count visits with Vercel Web Analytics. The build adds its script to the public page only, so the dashboard I run in Docker has no visitor tracking.
 
 What it leaves out:
 
