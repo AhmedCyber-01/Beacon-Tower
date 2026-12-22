@@ -1,0 +1,2 @@
+# Vercel looks for the packages next to the function.
+-r ../requirements.txt
