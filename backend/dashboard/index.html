@@ -3,34 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0709">
+  <meta name="theme-color" content="#0c1013">
   <title>NIGHTWATCH AI</title>
+  <link rel="preload" href="/static/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar">
-      <a class="brand" href="#/overview" aria-label="NIGHTWATCH home">
-        <span class="brand-mark"><span></span><span></span><span></span></span>
-        <span><strong>NIGHTWATCH</strong><small>THREAT INTELLIGENCE</small></span>
-      </a>
-      <nav id="nav" aria-label="Main">
-        <a class="nav-item" data-view="overview" href="#/overview"><i>◈</i> Overview</a>
-        <a class="nav-item" data-view="indicators" href="#/indicators"><i>⌕</i> Indicators</a>
-        <a class="nav-item" data-view="actors" href="#/actors"><i>☍</i> Actors &amp; malware</a>
-        <a class="nav-item" data-view="graph" href="#/graph"><i>⌘</i> Graph</a>
-        <a class="nav-item" data-view="collectors" href="#/collectors"><i>⌁</i> Collectors</a>
-      </nav>
-      <div class="side-bottom">
-        <div class="system-card"><span class="dot"></span><div><strong>READ-ONLY VIEW</strong><small>Nothing to configure here</small></div></div>
-        <div class="side-foot">NIGHTWATCH AI</div>
-      </div>
-    </aside>
-    <main class="main">
-      <div id="notice" class="notice" role="status" hidden></div>
-      <div id="view" aria-live="polite"></div>
-    </main>
-  </div>
-  <script src="/static/app.js"></script>
+  <a class="skip" href="#view">Skip to content</a>
+  <canvas id="field" aria-hidden="true"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar">
+    <a class="mark" href="#/overview">Nightwatch</a>
+    <nav id="nav" aria-label="Main">
+      <a data-view="overview" href="#/overview">Watch</a>
+      <a data-view="indicators" href="#/indicators">Indicators</a>
+      <a data-view="actors" href="#/actors">Actors</a>
+      <a data-view="graph" href="#/graph">Links</a>
+      <a data-view="collectors" href="#/collectors">Sources</a>
+    </nav>
+    <form id="find" role="search">
+      <input id="q" type="search" maxlength="200" placeholder="Find an indicator" aria-label="Find an indicator" autocomplete="off" spellcheck="false">
+      <kbd aria-hidden="true">/</kbd>
+    </form>
+  </header>
+  <p id="notice" role="status" hidden></p>
+  <main id="view" tabindex="-1"></main>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

@@ -30,7 +30,7 @@ from backend.services.source_service import seed_sources
 
 DASHBOARD_DIR = Path(__file__).parent / "dashboard"
 CSP = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; "
     "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 

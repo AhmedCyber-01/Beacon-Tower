@@ -1,323 +1,311 @@
-"use strict";
 // NIGHTWATCH dashboard. Everything from the API is inserted with textContent, never as HTML.
-// It only calls the read-only /dashboard-api routes: no login and no API key.
+// It only calls the read-only /dashboard-api routes.
+import { createScene, PART_COLORS } from "./scene.js";
 
 const REFRESH_MS = 15000;
-const NS = "http://www.w3.org/2000/svg";
-const view = document.getElementById("view");
-const notice = document.getElementById("notice");
-let timer = null;
-let renderToken = 0;
+const PAGE = 100;
+const MAX_SLABS = 400;
+const HIGH = 75;
+const $ = id => document.getElementById(id);
+const view = $("view");
+const store = { items: [], total: 0, summary: null, records: [], entities: [], graph: { nodes: [], edges: [] }, key: "" };
+const filter = { q: "", type: "" };
+let token = 0;
+let shown = "";
+let field = null;
 
-const fmt = n => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
-const when = iso => (iso ? new Date(iso).toLocaleString() : "Never");
-
-function el(tag, text, className) {
+// ---------- small helpers ----------
+function el(tag, props = {}, ...kids) {
   const node = document.createElement(tag);
-  if (text !== undefined && text !== null) node.textContent = String(text);
-  if (className) node.className = className;
-  return node;
-}
-function svg(tag, attrs, text) {
-  const node = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
-  if (text !== undefined) node.textContent = String(text);
-  return node;
-}
-function add(parent, ...children) {
-  for (const c of children) if (c) parent.appendChild(c);
-  return parent;
-}
-function demoBadge(isDemo) {
-  return isDemo ? el("span", "DEMO DATA", "badge demo") : null;
-}
-function stateBadge(state) {
-  const good = ["healthy", "success", "confirmed"];
-  const warn = ["degraded", "partial", "rate_limited", "running"];
-  const bad = ["failed", "blocked", "misconfigured", "refuted"];
-  const cls = good.includes(state) ? "ok" : warn.includes(state) ? "warn" : bad.includes(state) ? "bad" : "";
-  return el("span", String(state || "unknown").replace(/_/g, " "), `badge ${cls}`);
-}
-function scoreBadge(value) {
-  const cls = value === null || value === undefined ? "" : value >= 75 ? "hi" : value >= 45 ? "mid" : "";
-  return el("span", value === null || value === undefined ? "—" : value, `score ${cls}`);
-}
-function cell(content, className) {
-  const td = el("td", undefined, className);
-  if (content instanceof Node) td.appendChild(content);
-  else td.textContent = content === null || content === undefined ? "—" : String(content);
-  return td;
-}
-function table(headers, rows, emptyText) {
-  const wrap = el("div", undefined, "wrap");
-  if (!rows.length) return add(wrap, el("div", emptyText, "empty"));
-  const t = el("table");
-  const head = el("tr");
-  for (const h of headers) head.appendChild(el("th", h));
-  add(t, add(el("thead"), head), add(el("tbody"), ...rows));
-  return add(wrap, t);
-}
-function tr(cells, onClick) {
-  const row = el("tr", undefined, onClick ? "click" : "");
-  for (const c of cells) row.appendChild(c instanceof HTMLElement && c.tagName === "TD" ? c : cell(c));
-  if (onClick) {
-    row.tabIndex = 0;
-    row.addEventListener("click", onClick);
-    row.addEventListener("keydown", e => { if (e.key === "Enter") onClick(); });
+  for (const [k, v] of Object.entries(props)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "text") node.textContent = String(v);
+    else if (k === "class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, String(v));
   }
-  return row;
+  node.append(...kids.filter(x => x !== null && x !== undefined && x !== false));
+  return node;
 }
-function panel(title, tag, ...body) {
-  const head = add(el("div", undefined, "panel-head"), el("h2", title));
-  if (tag) head.appendChild(el("span", tag, "tag"));
-  return add(el("section", undefined, "panel"), head, ...body);
+const num = n => (n === null || n === undefined ? "0" : Number(n).toLocaleString());
+const plural = (n, one, many = `${one}s`) => `${num(n)} ${Number(n) === 1 ? one : many}`;
+const demo = is => (is ? el("span", { class: "demo", text: "DEMO DATA" }) : null);
+function ago(iso) {
+  if (!iso) return "never";
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 90) return "just now";
+  for (const [size, unit] of [[86400, "day"], [3600, "hour"], [60, "minute"]]) if (s >= size) return `${plural(Math.floor(s / size), unit)} ago`;
+  return "just now";
 }
-function pageHead(eyebrow, title, sub, isLive = true) {
-  const left = add(el("div"), el("div", eyebrow, "eyebrow"), el("h1", title));
-  if (sub) left.appendChild(el("p", sub, "sub"));
-  const live = add(el("div", undefined, "live"), el("span", undefined, "dot"), el("span", "LIVE · REFRESHES EVERY 15 S"));
-  return add(el("header", undefined, "head"), left, isLive ? live : null);
-}
-function tile(label, value, note) {
-  const t = add(el("div", undefined, "tile"), el("small", label), el("b", value));
-  if (note) t.appendChild(el("small", note));
-  return t;
-}
-
+const time = iso => el("time", { datetime: iso, title: iso ? new Date(iso).toLocaleString() : null, text: ago(iso) });
+const go = path => { location.hash = `#/${path}`; };
 async function api(path) {
-  const response = await fetch(`/dashboard-api${path}`, { cache: "no-store" });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
+  const res = await fetch(`/dashboard-api${path}`, { cache: "no-store" });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(typeof body.detail === "string" ? body.detail : `the server answered ${res.status}`), { status: res.status });
   return body;
 }
-function setNotice(message) {
-  notice.hidden = !message;
-  notice.textContent = message || "";
+function show(node) {
+  const old = view.querySelector(".pane");
+  const top = old ? old.scrollTop : 0;
+  const here = location.hash;
+  const same = shown === here;
+  shown = here;
+  if (!same) node.classList.add("enter");
+  view.className = node.classList.contains("pane") ? "shade" : "";
+  view.replaceChildren(node);
+  if (same) node.scrollTop = top;
+  else if (innerWidth < 860) scrollTo(0, 0);
 }
-function go(path) { location.hash = `#/${path}`; }
-function mount(...nodes) { view.replaceChildren(...nodes); }
+const pane = (...kids) => el("div", { class: "pane" }, ...kids);
 
-// ---------- views ----------
+// A row that turns the lamp to its slab while it is pointed at.
+function row(o) {
+  const hover = on => () => field?.setHover(on ? o.id : null);
+  return el("li", {}, el("button", {
+    class: "row", type: "button", "data-id": o.id, onclick: () => go(`indicators/${o.id}`),
+    onpointerenter: hover(true), onpointerleave: hover(false), onfocus: hover(true), onblur: hover(false),
+  },
+    el("span", { class: `n${(o.confidence ?? 0) >= HIGH ? " hi" : ""}`, text: o.confidence ?? "–" }),
+    el("span", { class: "mono cut", text: o.defanged_value, title: o.defanged_value }),
+    el("span", { class: "t" }, `${o.type}  `, demo(o.is_demo)),
+  ));
+}
 
-async function overview() {
-  const [summary, records, top] = await Promise.all([
-    api("/summary"), api("/records?limit=12"), api("/observables?limit=8&sort=confidence"),
+// ---------- shared data ----------
+async function load() {
+  const [summary, records, first, entities, graph] = await Promise.all([
+    api("/summary"), api("/records?limit=8"), api(`/observables?limit=${PAGE}&sort=confidence`), api("/entities"), api("/graph"),
   ]);
-  const t = summary.totals;
-  const tiles = add(el("div", undefined, "tiles"),
-    tile("Active sources", fmt(t.active_sources), `${fmt(t.configured_sources)} configured`),
-    tile("Failed sources", fmt(t.failed_sources), `${fmt(t.degraded_sources)} degraded`),
-    tile("Records", fmt(t.unique_records), `${fmt(t.duplicate_records)} duplicates`),
-    tile("Errors, 24 h", fmt(t.errors_24h), `${fmt(t.successful_jobs_24h)} good runs`));
-  const feed = el("div");
-  if (!records.items.length) feed.appendChild(el("div", "Nothing collected yet.", "empty"));
-  for (const r of records.items) {
-    const item = el("div", undefined, "feed-item");
-    const title = el("b", r.title);
-    const meta = add(el("small", `${r.source_name} · ${when(r.published_at || r.collected_at)} `), demoBadge(r.is_demo));
-    add(item, title, meta);
-    feed.appendChild(item);
-  }
-  const rows = top.items.map(o => tr([
-    scoreBadge(o.confidence), el("span", o.type, "badge"), cell(o.defanged_value, "mono"),
-    add(el("span"), demoBadge(o.is_demo)),
-  ], () => go(`indicators/${o.id}`)));
-  mount(
-    pageHead("Overview", "Live threat feed", "Newest collected reports and the indicators I trust most."),
-    tiles,
-    add(el("div", undefined, "grid"),
-      panel("Live feed", "NEWEST", feed),
-      panel("Top indicators", "BY CONFIDENCE", table(["Score", "Type", "Value", ""], rows, "No indicators scored yet."))),
-  );
+  const items = first.items;
+  const wanted = Math.min(first.total, MAX_SLABS);
+  const rest = [];
+  for (let o = PAGE; o < wanted; o += PAGE) rest.push(api(`/observables?limit=${PAGE}&offset=${o}&sort=confidence`));
+  for (const page of await Promise.all(rest)) items.push(...page.items);
+  Object.assign(store, { summary, records: records.items, items, total: first.total, entities, graph });
+  const key = JSON.stringify([items.map(o => [o.id, o.confidence]), graph, summary.sources.map(s => [s.enabled, s.health])]);
+  const changed = key !== store.key;
+  store.key = key;
+  if (changed) field?.setData({ items, graph, sources: summary.sources });
 }
 
-async function indicators() {
-  const state = indicators.state;
-  const params = new URLSearchParams({ limit: "40", sort: state.sort });
-  if (state.q) params.set("q", state.q);
-  if (state.type) params.set("type", state.type);
-  const page = await api(`/observables?${params}`);
-  const search = el("input"); search.placeholder = "Search value…"; search.value = state.q; search.maxLength = 200;
-  const type = el("select");
-  for (const v of ["", "ipv4", "domain", "url", "ipv6", "sha256", "sha1", "md5", "email", "cve", "btc"]) {
-    const o = el("option", v || "All types"); o.value = v; type.appendChild(o);
+// ---------- pages ----------
+function watch() {
+  const t = store.summary.totals;
+  const high = store.items.filter(o => (o.confidence ?? 0) >= HIGH).length;
+  const say = el("section", { class: "say" });
+  if (!store.total) {
+    say.append(el("h1", { text: "Nothing on watch yet." }), el("p", { class: "lead", text: "Slabs rise here once the collectors bring in their first reports." }));
+  } else {
+    say.append(
+      el("h1", { text: `${plural(store.total, "indicator")} on watch. ${high ? `${num(high)} to look at first.` : "Nothing urgent."}` }),
+      el("p", { class: "lead", text: `Taller slabs have higher confidence. ${high ? `Red means ${HIGH} or more. ` : ""}Drag to look around, or pick a slab to open it.` }),
+      el("p", { class: "hint" }, `${plural(t.active_sources, "source")} switched on, ${num(t.failed_sources)} failing, ${plural(t.unique_records, "report")} read. `, el("a", { class: "link", href: "#/collectors", text: "Check sources" })),
+    );
   }
-  type.value = state.type;
-  const sort = el("select");
-  for (const [v, l] of [["confidence", "Highest confidence"], ["recent", "Most recent"]]) {
-    const o = el("option", l); o.value = v; sort.appendChild(o);
-  }
-  sort.value = state.sort;
-  const apply = () => { state.q = search.value.trim(); state.type = type.value; state.sort = sort.value; render(true); };
-  search.addEventListener("keydown", e => { if (e.key === "Enter") apply(); });
-  type.addEventListener("change", apply);
-  sort.addEventListener("change", apply);
-  const rows = page.items.map(o => tr([
-    scoreBadge(o.confidence), el("span", o.type, "badge"), cell(o.defanged_value, "mono"),
-    o.source_count, when(o.last_seen), add(el("span"), demoBadge(o.is_demo)),
-  ], () => go(`indicators/${o.id}`)));
-  mount(
-    pageHead("Indicators", "Indicators of compromise", `${fmt(page.total)} matching`),
-    add(el("div", undefined, "filters"), search, type, sort),
-    panel("Indicators", "CLICK FOR DETAIL",
-      table(["Score", "Type", "Value", "Sources", "Last seen", ""], rows, "No indicators match.")),
-  );
+  const strong = el("section", { class: "strong" }, el("h2", { text: "Highest confidence" }), el("ol", {}, ...store.items.slice(0, 5).map(row)));
+  const news = el("section", { class: "news" }, el("h2", { text: "Latest reports" }), el("ul", {}, ...store.records.slice(0, 4).map(r =>
+    el("li", {}, el("b", { text: r.title }), el("small", {}, `${r.source_name}, `, time(r.published_at || r.collected_at), " ", demo(r.is_demo))))));
+  show(el("div", { class: "watch" }, say, store.items.length ? strong : null, store.records.length ? news : null));
 }
-indicators.state = { q: "", type: "", sort: "confidence" };
 
-async function indicatorDetail(id) {
+async function indicators(mine) {
+  const params = new URLSearchParams({ limit: String(PAGE), sort: "confidence" });
+  // People paste defanged values, so undo that before asking the API.
+  if (filter.q) params.set("q", filter.q.replace(/\[\.\]/g, ".").replace(/\[@\]/g, "@").replace(/^hxxp/i, "http"));
+  if (filter.type) params.set("type", filter.type);
+  const page = filter.q || filter.type ? await api(`/observables?${params}`) : { items: store.items.slice(0, PAGE), total: store.total };
+  if (mine !== token) return;
+  const counts = new Map();
+  for (const o of store.items) counts.set(o.type, (counts.get(o.type) || 0) + 1);
+  const pick = (type, label, n) => el("button", {
+    class: "pick", type: "button", "aria-pressed": filter.type === type,
+    onclick: () => { filter.type = type; render().then(() => [...view.querySelectorAll(".pick")].find(b => b.getAttribute("aria-pressed") === "true")?.focus()); },
+  }, label, n ? el("i", { text: n }) : null);
+  field?.setMatch(filter.q || filter.type ? new Set(page.items.map(o => o.id)) : null);
+  const partial = store.total > store.items.length;
+  show(pane(
+    el("h1", { text: filter.q ? `${plural(page.total, filter.type ? `${filter.type} match` : "match", filter.type ? `${filter.type} matches` : "matches")} for “${filter.q}”` : filter.type ? plural(page.total, `${filter.type} indicator`) : plural(page.total, "indicator") }),
+    el("p", { class: "lead", text: "Sorted by confidence. Choosing a type lowers every other slab." }),
+    el("div", { class: "picks", role: "group", "aria-label": "Filter by type" }, pick("", "All"), ...[...counts].sort((a, b) => b[1] - a[1]).map(([t, n]) => pick(t, t, partial ? 0 : n))),
+    page.items.length ? el("ol", { class: "list" }, ...page.items.map(row)) : el("p", { class: "empty", text: "No indicator matches that. Try part of the value, such as a domain ending." }),
+    page.total > page.items.length ? el("p", { class: "hint", text: `Showing the first ${num(page.items.length)} of ${num(page.total)}. Search to narrow it down.` }) : null,
+    partial ? el("p", { class: "hint", text: `The scene shows the ${num(store.items.length)} highest scores.` }) : null,
+  ));
+}
+
+const PART_NAMES = { reliability: "Source reliability", corroboration: "Sources that agree", recency: "How recent it is", enrichment: "Outside lookups", cve_boost: "Known exploitation" };
+async function indicator(id, mine) {
   const o = await api(`/observables/${encodeURIComponent(id)}`);
-  const back = el("a", "← all indicators", "muted"); back.href = "#/indicators";
-  const kv = el("dl", undefined, "kv");
-  const pairs = [["Type", o.type], ["Value (defanged)", o.defanged_value], ["First seen", when(o.first_seen)],
-    ["Last seen", when(o.last_seen)], ["Sources", `${o.source_count}: ${o.sources.join(", ")}`], ["Sightings", o.sighting_count]];
-  for (const [k, v] of pairs) add(kv, el("dt", k), el("dd", v, k.startsWith("Value") ? "mono" : ""));
-  const score = o.score || {};
-  const comps = score.components || {};
-  const bars = el("div");
-  for (const name of ["reliability", "corroboration", "recency", "enrichment"]) {
-    const c = comps[name];
-    const v = c && typeof c === "object" ? c.value : c;
-    if (typeof v !== "number") continue;
-    const pct = Math.max(0, Math.min(100, v * 100));
-    const bar = add(el("div", undefined, "bar"), add(el("i"))); bar.firstChild.style.width = `${pct}%`;
-    add(bars, add(el("div", undefined, "bar-row"), el("span", name.replace("_", " ")), bar, el("span", v.toFixed ? v.toFixed(2) : v, "mono")));
+  if (mine !== token) return;
+  const comps = o.score?.components || {};
+  const parts = Object.keys(PART_NAMES).filter(k => comps[k] && comps[k].points > 0).map(k => ({ name: k, label: PART_NAMES[k], points: comps[k].points, detail: comps[k].detail || [] }));
+  field?.setStrata(o.id, parts);
+  const score = o.score?.score;
+  const bar = el("div", { class: "sum", role: "img", "aria-label": `Score ${score ?? "not set"} out of 100` });
+  const list = el("ul", { class: "parts" });
+  for (const p of parts) {
+    const seg = el("i"); seg.style.width = `${p.points}%`; seg.style.background = PART_COLORS[p.name]; bar.append(seg);
+    const dot = el("i"); dot.style.background = PART_COLORS[p.name];
+    list.append(el("li", {}, dot, el("span", { text: p.label }), el("b", { text: p.points.toFixed(1) }), el("small", { text: p.detail.join("; ") })));
   }
-  if (!bars.childNodes.length) bars.appendChild(el("div", "No score breakdown yet.", "empty"));
-  const scoreBox = add(el("div"), add(el("div", undefined, "big-score"), document.createTextNode(score.score ?? "—")),
-    el("small", score.scored_at ? `Scored ${when(score.scored_at)} · ${score.formula_version || ""}` : "Not scored yet", "muted"), bars);
-  const links = o.links.map(l => tr([el("span", l.kind, "badge"), l.target_name, l.source_count, l.valid_to ? "expired" : "active"],
-    l.target_type === "entity" ? () => go(`actors/${l.target_id}`) : null));
-  const attack = o.attack.map(a => tr([cell(a.technique_id, "mono keep"), cell(a.name, "keepword"), cell(a.tactic, "keepword"), cell(a.snippet, "muted")]));
-  const sightings = o.sightings.slice(0, 10).map(s => add(el("div", undefined, "quote"), el("div", s.snippet), el("small", `${s.source_name} · ${when(s.seen_at)}`, "muted")));
-  const sightBox = el("div"); sightings.length ? add(sightBox, ...sightings) : sightBox.appendChild(el("div", "No sightings.", "empty"));
-  mount(
-    add(el("div"), back),
-    pageHead("Indicator", o.defanged_value, undefined),
-    add(el("div", undefined, "badges"), demoBadge(o.is_demo)),
-    add(el("div", undefined, "grid"),
-      add(el("div"), panel("Details", null, kv), panel("Evidence", "SNIPPETS FROM SOURCES", sightBox)),
-      add(el("div"), panel("Confidence score", "0–100", scoreBox),
-        panel("Linked actors, malware, CVEs", "2+ SOURCES", table(["Kind", "Name", "Sources", "State"], links, "No corroborated links.")),
-        panel("ATT&CK techniques", null, table(["Id", "Name", "Tactic", "Evidence"], attack, "None mapped.")))),
-  );
+  const quotes = [];
+  const seen = new Set();
+  for (const s of o.sightings) { const k = `${s.source_name}|${s.snippet}`; if (!seen.has(k)) { seen.add(k); quotes.push(s); } }
+  const techniques = [...new Map(o.attack.map(a => [a.technique_id, a])).values()];
+  show(pane(
+    el("div", {}, el("a", { class: "back", href: "#/indicators", text: "All indicators" }), el("h1", { class: "value", text: o.defanged_value })),
+    el("div", { class: "verdict" }, el("strong", { text: score ?? "–" }), el("p", {}, `out of 100. ${o.type}, seen by ${plural(o.source_count, "source")}, last ${ago(o.last_seen)}. `, demo(o.is_demo))),
+    parts.length ? el("section", {}, bar, list) : el("p", { class: "empty", text: "This one has not been scored yet." }),
+    el("section", {}, el("h2", { text: "Linked to" }),
+      o.links.length ? el("ul", { class: "list" }, ...o.links.map(l => el("li", {}, el("button", { class: "row", type: "button", onclick: () => go(l.target_type === "entity" ? `actors/${l.target_id}` : `indicators/${l.target_id}`) },
+        el("span", { class: "n", text: l.source_count }), el("span", { text: l.target_name }), el("span", { class: "t", text: `${l.kind.replace("-", " ")}${l.valid_to ? ", expired" : ""}` })))))
+        : el("p", { class: "empty", text: "No link yet. A link needs two independent sources." }),
+      o.links.length ? el("p", { class: "hint", text: "The number is how many independent sources made the link." }) : null),
+    el("section", {}, el("h2", { text: "What the sources said" }),
+      quotes.length ? el("ul", { class: "says" }, ...quotes.slice(0, 8).map(s => el("li", {}, el("p", { text: s.snippet }), el("small", {}, `${s.source_name}, `, time(s.seen_at))))) : el("p", { class: "empty", text: "No quotes stored." })),
+    techniques.length ? el("section", {}, el("h2", { text: "ATT&CK techniques" }), el("ul", { class: "says" }, ...techniques.map(a => el("li", {}, el("p", {}, el("b", { text: a.name }), "  ", el("span", { class: "mono soft", text: a.technique_id })), el("small", { text: a.tactic.replace(/-/g, " ") }))))) : null,
+  ));
 }
 
-async function actors() {
-  const list = await api("/entities");
-  const rows = list.map(e => tr([el("span", e.kind, "badge"), e.name, e.mention_count, when(e.last_seen), add(el("span"), demoBadge(e.is_demo))],
-    () => go(`actors/${e.id}`)));
-  mount(pageHead("Actors & malware", "Actors, malware families and campaigns", `${list.length} tracked`),
-    panel("Entities", "CLICK FOR DETAIL", table(["Kind", "Name", "Mentions", "Last seen", ""], rows, "No entities yet.")));
+function actors() {
+  const lamp = ref => () => field?.setEntity(ref);
+  show(pane(
+    el("h1", { text: "Who is behind it" }),
+    el("p", { class: "lead", text: "Actors, malware and campaigns named in the reports. Point at one to see its links light up." }),
+    store.entities.length ? el("ul", { class: "names" }, ...store.entities.map(e => el("li", {}, el("button", { type: "button", onclick: () => go(`actors/${e.id}`), onpointerenter: lamp(e.id), onpointerleave: lamp(null), onfocus: lamp(e.id), onblur: lamp(null) },
+      el("b", { text: e.name }), el("span", {}, `${e.kind.replace("-", " ")}, in ${plural(e.mention_count, "report")}  `, demo(e.is_demo))))))
+      : el("p", { class: "empty", text: "No names yet. They appear once a report mentions an actor, malware family or campaign I track." }),
+  ));
 }
 
-async function actorDetail(id) {
+async function actor(id, mine) {
   const e = await api(`/entities/${encodeURIComponent(id)}`);
-  const back = el("a", "← all actors", "muted"); back.href = "#/actors";
-  const kv = el("dl", undefined, "kv");
-  for (const [k, v] of [["Kind", e.kind], ["Aliases", e.aliases.join(", ") || "none"], ["Mentions", e.mention_count], ["First seen", when(e.first_seen)], ["Last seen", when(e.last_seen)]])
-    add(kv, el("dt", k), el("dd", v));
-  const ind = e.indicators.map(i => tr([scoreBadge(i.confidence), el("span", i.obs_type, "badge"), cell(i.defanged_value, "mono"), i.source_count],
-    () => go(`indicators/${i.observable_id}`)));
-  const tech = e.techniques.map(t => tr([cell(t.technique_id, "mono"), t.name, t.tactic, t.records]));
-  const graphBtn = el("a", "Show in graph", "btn"); graphBtn.href = `#/graph/${e.id}`;
-  mount(add(el("div"), back), pageHead(e.kind, e.name, undefined), add(el("div", undefined, "badges"), demoBadge(e.is_demo), graphBtn),
-    add(el("div", undefined, "grid"),
-      add(el("div"), panel("Details", null, kv), panel("ATT&CK techniques", null, table(["Id", "Name", "Tactic", "Records"], tech, "None mapped."))),
-      panel("Linked indicators", "2+ SOURCES", table(["Score", "Type", "Value", "Sources"], ind, "No corroborated indicators."))));
+  if (mine !== token) return;
+  field?.setEntity(e.id);
+  const facts = [["Kind", e.kind.replace("-", " ")], ["Also called", e.aliases.join(", ") || "no other names stored"], ["In reports", num(e.mention_count)], ["First seen", ago(e.first_seen)], ["Last seen", ago(e.last_seen)]];
+  show(pane(
+    el("div", {}, el("a", { class: "back", href: "#/actors", text: "All actors" }), el("h1", { text: e.name }), demo(e.is_demo)),
+    el("dl", { class: "facts lead" }, ...facts.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])),
+    el("section", {}, el("h2", { text: "Linked indicators" }), e.indicators.length ? el("ol", { class: "list" }, ...e.indicators.map(i => row({ id: i.observable_id, confidence: i.confidence, defanged_value: i.defanged_value, type: i.obs_type, is_demo: i.is_demo }))) : el("p", { class: "empty", text: "No link yet. A link needs two independent sources." })),
+    e.techniques.length ? el("section", {}, el("h2", { text: "ATT&CK techniques" }), el("ul", { class: "says" }, ...e.techniques.map(t => el("li", {}, el("p", {}, el("b", { text: t.name }), "  ", el("span", { class: "mono soft", text: t.technique_id })), el("small", { text: `${t.tactic.replace(/-/g, " ")}, in ${plural(t.records, "report")}` }))))) : null,
+  ));
 }
 
-const KIND_COLOR = { "threat-actor": "#e0334c", malware: "#f0b968", campaign: "#a98bff", cve: "#7f98b3" };
-async function graphView(entityId) {
-  const g = await api(entityId ? `/graph?entity_id=${encodeURIComponent(entityId)}` : "/graph");
-  const W = 1000, H = 620;
-  const canvas = svg("svg", { class: "graph", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Entity and indicator graph" });
-  const ents = g.nodes.filter(n => n.id.startsWith("e"));
-  const pos = {};
-  ents.forEach((n, i) => {
-    const a = (2 * Math.PI * i) / Math.max(1, ents.length);
-    pos[n.id] = ents.length === 1 ? { x: W / 2, y: H / 2 } : { x: W / 2 + 190 * Math.cos(a), y: H / 2 + 170 * Math.sin(a) };
-  });
-  const byEntity = {};
-  for (const e of g.edges) (byEntity[e.source] = byEntity[e.source] || []).push(e.target);
-  for (const [eid, targets] of Object.entries(byEntity)) {
-    const c = pos[eid]; if (!c) continue;
-    targets.forEach((t, i) => {
-      if (pos[t]) return;
-      const a = (2 * Math.PI * i) / targets.length + 0.3;
-      const r = 70 + (i % 3) * 22;
-      pos[t] = { x: Math.max(30, Math.min(W - 30, c.x + r * Math.cos(a) * 1.4)), y: Math.max(24, Math.min(H - 24, c.y + r * Math.sin(a))) };
-    });
-  }
-  for (const e of g.edges) {
-    const a = pos[e.source], b = pos[e.target]; if (!a || !b) continue;
-    canvas.appendChild(svg("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: e.expired ? "#4a3a40" : "#8f1f31", "stroke-width": Math.min(4, 1 + e.sources * 0.7), "stroke-dasharray": e.expired ? "4 4" : "" }));
-  }
-  for (const n of g.nodes) {
-    const p = pos[n.id]; if (!p) continue;
-    const isEntity = n.id.startsWith("e");
-    const group = svg("g", { class: "node", tabindex: 0 });
-    group.appendChild(svg("circle", { cx: p.x, cy: p.y, r: isEntity ? 15 : 7, fill: isEntity ? (KIND_COLOR[n.kind] || "#e0334c") : "#1c1217", stroke: isEntity ? "#fff" : "#e0334c", "stroke-width": isEntity ? 1.5 : 1 }));
-    const label = n.label.length > 30 ? `${n.label.slice(0, 29)}…` : n.label;
-    group.appendChild(svg("text", { x: p.x, y: p.y + (isEntity ? 30 : 20), "text-anchor": "middle", fill: isEntity ? "#efe6e9" : "#9a8a90", "font-size": isEntity ? 12 : 10 }, label));
-    const open = () => go(isEntity ? `actors/${n.ref}` : `indicators/${n.ref}`);
-    group.addEventListener("click", open);
-    group.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
-    canvas.appendChild(group);
-  }
-  const legend = el("div", undefined, "legend");
-  for (const [k, c] of Object.entries(KIND_COLOR)) { const i = el("i"); i.style.background = c; add(legend, add(el("span"), i, document.createTextNode(k))); }
-  legend.appendChild(el("span", "Line thickness = number of independent sources. Dashed = expired."));
-  const anyDemo = g.nodes.some(n => n.is_demo);
-  mount(pageHead("Graph", "Who is linked to what", "Only links that 2+ independent sources agreed on are drawn.", false),
-    anyDemo ? add(el("p"), demoBadge(true), document.createTextNode(" Some of these nodes come from demo data.")) : null,
-    g.nodes.length ? add(el("div", undefined, "graph-wrap"), canvas) : el("div", "No corroborated links yet. They show up once two sources mention the same indicator and actor.", "empty"),
-    legend);
+function linksPage() {
+  const { nodes, edges } = store.graph;
+  const by = new Map(nodes.map(n => [n.id, n]));
+  const heads = nodes.filter(n => n.id[0] === "e" && edges.some(e => e.source === n.id));
+  show(pane(
+    el("h1", { text: "What connects" }),
+    el("p", { class: "lead", text: "A line means at least two independent sources named both ends. Thicker lines have more sources. Grey ones have expired." }),
+    ...(heads.length ? heads.map(h => el("section", {}, el("h2", {}, el("a", { class: "link", href: `#/actors/${h.ref}`, text: h.label })),
+      el("ul", { class: "list" }, ...edges.filter(e => e.source === h.id).map(e => { const n = by.get(e.target); return row({ id: n.ref, confidence: n.confidence, defanged_value: n.label, type: n.kind, is_demo: n.is_demo }); }))))
+      : [el("p", { class: "empty", text: "No links yet. They appear once two sources mention the same indicator and the same actor." })]),
+  ));
 }
 
-async function collectors() {
-  const s = await api("/summary");
-  const rows = s.sources.map(x => tr([
-    x.source_name, stateBadge(x.enabled ? x.health : "disabled"), fmt(x.records),
-    Number(x.reliability_rating ?? 0).toFixed(2), when(x.last_successful_run),
-    x.last_error_message ? `${x.last_error_type || "Error"}: ${x.last_error_message}` : "None",
-  ]));
-  const runs = s.recent_runs.map(r => tr([r.source_name, stateBadge(r.status), when(r.started_at), fmt(r.fetched), fmt(r.new), fmt(r.rejected)]));
-  const errs = s.recent_errors.map(e => tr([when(e.occurred_at), e.source_name, String(e.error_type || "").replace(/_/g, " "), e.message]));
-  mount(pageHead("Collectors", "Collector health", "Where the data comes from and whether it is still arriving."),
-    panel("Sources", null, table(["Source", "State", "Records", "Reliability", "Last success", "Last error"], rows, "No sources configured.")),
-    panel("Recent runs", null, table(["Source", "Status", "Started", "Fetched", "New", "Rejected"], runs, "No runs yet.")),
-    panel("Recent errors", null, table(["When", "Source", "Type", "Message"], errs, "No collection errors recorded.")));
+function sourcesPage() {
+  const s = store.summary;
+  const bad = ["failed", "blocked", "misconfigured"];
+  const state = x => {
+    const key = x.enabled ? x.health : "off";
+    return el("span", { class: `state ${key === "healthy" ? "good" : bad.includes(key) ? "bad" : key === "off" ? "" : "wait"}`, text: key.replace(/_/g, " ") });
+  };
+  const failing = s.sources.filter(x => x.enabled && bad.includes(x.health)).length;
+  const sorted = [...s.sources].sort((a, b) => b.enabled - a.enabled || a.source_name.localeCompare(b.source_name));
+  const cells = (...c) => el("tr", {}, ...c.map(([v, cls]) => el("td", { class: cls }, v)));
+  const head = (...c) => el("thead", {}, el("tr", {}, ...c.map(([v, cls]) => el("th", { class: cls, text: v }))));
+  show(pane(
+    el("h1", { text: failing ? `${plural(failing, "source")} failing` : `${plural(s.totals.active_sources, "source")} switched on, none failing` }),
+    el("p", { class: "lead", text: "Each small light around the edge is one source. Red means it is failing, dark means it is off." }),
+    el("table", {}, head(["Source"], ["State"], ["Reports", "num"], ["Last success"]), el("tbody", {}, ...sorted.map(x => cells(
+      [el("span", {}, x.source_name, " ", demo(x.is_demo), x.last_error_message ? el("small", { class: "soft", text: ` ${x.last_error_message}` }) : "")], [state(x)], [num(x.records), "num"], [time(x.last_successful_run)])))),
+    el("section", {}, el("h2", { text: "Recent runs" }), s.recent_runs.length ? el("table", {}, head(["Source"], ["Result"], ["New", "num"], ["When"]), el("tbody", {}, ...s.recent_runs.slice(0, 12).map(r => cells([r.source_name], [r.status.replace(/_/g, " ")], [num(r.new), "num"], [time(r.started_at)])))) : el("p", { class: "empty", text: "No collector has run yet." })),
+    s.recent_errors.length ? el("section", {}, el("h2", { text: "Recent errors" }), el("ul", { class: "says" }, ...s.recent_errors.map(e => el("li", {}, el("p", { text: e.message }), el("small", {}, `${e.source_name}, `, time(e.occurred_at)))))) : null,
+  ));
 }
 
-// ---------- router ----------
-
-function parse() {
-  const parts = (location.hash.replace(/^#\/?/, "") || "overview").split("/");
-  return { name: parts[0], arg: parts[1] };
+// ---------- routing ----------
+const PAGES = ["overview", "indicators", "actors", "graph", "collectors"];
+function route() {
+  const [name, arg] = (location.hash.replace(/^#\/?/, "") || "overview").split("/");
+  return { name: PAGES.includes(name) ? name : "overview", arg };
 }
-async function render(quiet) {
-  const token = ++renderToken;
-  const { name, arg } = parse();
-  for (const a of document.querySelectorAll(".nav-item")) a.classList.toggle("active", a.dataset.view === (name === "actors" ? "actors" : name));
+function notice(text) { $("notice").hidden = !text; $("notice").textContent = text || ""; }
+
+async function render() {
+  const mine = ++token;
+  const { name, arg } = route();
+  for (const a of document.querySelectorAll("#nav a")) a.dataset.view === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  const open = name === "indicators" && arg ? Number(arg) : null;
+  field?.setView(name, open);
+  field?.labelEntities(name === "graph" || name === "actors");
+  if (name !== "indicators" || arg) field?.setMatch(null);
+  if (name !== "actors" || !arg) field?.setEntity(null);
   try {
-    const run = {
-      overview, indicators: () => (arg ? indicatorDetail(arg) : indicators()),
-      actors: () => (arg ? actorDetail(arg) : actors()), graph: () => graphView(arg), collectors,
-    }[name] || overview;
-    await run();
-    if (token === renderToken) setNotice("");
+    if (name === "overview") watch();
+    else if (name === "indicators") await (arg ? indicator(arg, mine) : indicators(mine));
+    else if (name === "actors") await (arg ? actor(arg, mine) : actors());
+    else if (name === "graph") linksPage();
+    else sourcesPage();
+    if (mine === token) notice("");
   } catch (error) {
-    if (token === renderToken) {
-      setNotice(`Could not load this page: ${error.message}. I will retry automatically.`);
-      if (!quiet && !view.firstChild) mount(el("div", "Loading failed.", "empty"));
-    }
+    if (mine !== token) return;
+    if (error.status === 404) {
+      notice("");
+      show(pane(el("h1", { text: "Not here" }), el("p", { class: "lead", text: "That item does not exist, or it was removed." }), el("p", { class: "lead" }, el("a", { class: "link", href: `#/${name}`, text: "Back to the list" }))));
+    } else notice(`Could not load this: ${error.message}. Trying again shortly.`);
   }
 }
-window.addEventListener("hashchange", () => render(false));
-render(false);
-timer = setInterval(() => {
-  const { name, arg } = parse();
-  if (name === "graph" || (name === "indicators" && !arg && document.activeElement && document.activeElement.tagName === "INPUT")) return;
-  render(true);
-}, REFRESH_MS);
+
+async function refresh() {
+  if (document.hidden) return;
+  try {
+    const before = JSON.stringify([store.summary?.recent_runs, store.records.map(r => r.event_id), store.key]);
+    await load();
+    // Leave the page alone unless something actually changed, so reading is never interrupted.
+    if (before !== JSON.stringify([store.summary.recent_runs, store.records.map(r => r.event_id), store.key]) || !$("notice").hidden) await render();
+  } catch (error) {
+    notice(`Lost contact with the API: ${error.message}. Trying again shortly.`);
+  }
+}
+
+$("find").addEventListener("submit", e => { e.preventDefault(); search(true); });
+let typing = 0;
+$("q").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => search(false), 220); });
+function search() {
+  clearTimeout(typing);
+  filter.q = $("q").value.trim();
+  if (route().name === "indicators" && !route().arg) render();
+  else if (filter.q) go("indicators");
+}
+addEventListener("keydown", e => {
+  const inField = e.target instanceof HTMLInputElement;
+  if (e.key === "/" && !inField) { e.preventDefault(); $("q").focus(); }
+  if (e.key === "Escape") {
+    if (inField) e.target.blur();
+    else if (route().arg) go(route().name);
+  }
+});
+addEventListener("hashchange", () => {
+  if (route().name !== "indicators") { filter.q = filter.type = ""; $("q").value = ""; }
+  render();
+});
+
+function markRow(id) {
+  for (const r of view.querySelectorAll(".row.on")) r.classList.remove("on");
+  if (id !== null) view.querySelector(`.row[data-id="${Number(id)}"]`)?.classList.add("on");
+}
+
+async function start() {
+  await Promise.race([document.fonts.load("600 76px Archivo"), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+  try {
+    field = createScene($("field"), $("labels"), { onPick: id => go(`indicators/${id}`), onHover: markRow });
+  } catch {
+    document.documentElement.classList.add("no3d"); // no WebGL: every page still works as text
+  }
+  await refresh();
+  setInterval(refresh, REFRESH_MS);
+}
+start();

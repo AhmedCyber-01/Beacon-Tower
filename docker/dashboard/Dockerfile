@@ -6,7 +6,7 @@ RUN apk upgrade --no-cache && apk add --no-cache nginx gettext-envsubst
 ENV API_UPSTREAM=api:8000
 COPY docker/dashboard/nginx.conf /etc/nginx/nightwatch.conf.template
 COPY backend/dashboard/index.html /usr/share/nginx/html/index.html
-COPY backend/dashboard/app.js backend/dashboard/styles.css /usr/share/nginx/html/static/
+COPY backend/dashboard/ /usr/share/nginx/html/static/
 
 USER 101:101
 EXPOSE 8080
