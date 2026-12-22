@@ -58,7 +58,7 @@ kbd{position:absolute;right:10px;top:9px;font:500 12px/20px "Spline Sans Mono",m
 
 /* ---- page ---- */
 #view{position:fixed;inset:0;z-index:4;pointer-events:none}
-.banner{position:fixed;z-index:8;right:var(--gut);bottom:12px;max-width:calc(100vw - 40px);background:#0c1115;border:1px solid #4d4022;border-radius:8px;padding:5px 11px;font-size:13px;line-height:1.4;color:var(--soft)}
+.banner{margin:0;position:fixed;z-index:8;right:var(--gut);bottom:12px;max-width:calc(100vw - 40px);background:#0c1115;border:1px solid #25313a;border-radius:8px;padding:5px 11px;font-size:13px;line-height:1.4;color:var(--soft)}
 .pane{position:absolute;top:72px;bottom:0;left:0;width:min(47vw,680px);padding:clamp(14px,4vh,44px) 26px 40px var(--gut);overflow-y:auto;overscroll-behavior:contain;pointer-events:auto}
 .pane::-webkit-scrollbar{width:8px}.pane::-webkit-scrollbar-thumb{background:#2f393e;border-radius:8px}
 #view::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,10,13,.94),rgba(7,10,13,.84) 30%,transparent 52%),linear-gradient(rgba(7,10,13,.6),transparent 15%)}

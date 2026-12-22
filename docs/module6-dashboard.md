@@ -47,10 +47,16 @@ I wanted the page on its own port and I didn't want to expose the whole API. ngi
 ## What I'd improve
 Server-sent events for the live feed, better spacing for the actor markers, and testing it on a range of real phones. I've only checked the phone layout in an emulated browser.
 
-## The public demo on Vercel
-I wanted a link I can share, but the full project can't run on Vercel: it needs Postgres, Redis and workers that stay on all the time. So the public site is the same dashboard with one saved file of DEMO DATA instead of the API.
+## My public site on Vercel
+It's live at https://beacon-tower-lac.vercel.app. The full project can't run there, because it needs Postgres, Redis and workers that stay on all the time. So the public site runs a small part of it on real data:
 
-- `python -m scripts.export_demo_site` fills a throwaway database with my synthetic samples and saves what the dashboard would get from the API. It never touches my real database, and it stops if it finds anything that isn't demo data.
-- `deploy/vercel/build.sh` puts the page and that file in `public/`, and `vercel.json` tells Vercel to serve that folder with the same security headers as my nginx container.
-- `demo-api.js` does the searching and paging in the browser, because there is no server behind the demo. The normal dashboard never loads it.
-- A banner on every page says the data is made up. The times are from the day I saved the file, so they get older.
+- `backend/public_site.py` runs my normal collectors, extraction and scoring on a throwaway SQLite file and saves the dashboard's answers as one JSON file. It uses four feeds that need no key: CISA KEV, CISA ICS advisories, CISA advisories and the SANS Internet Storm Center.
+- `deploy/vercel/build.sh` does that when the site is built, so the page opens straight away with real data. If every feed is down the build fails on purpose, and the last working site stays up.
+- `api/live.py` does the same on request, so the page can swap in newer data. Vercel keeps the answer for an hour, so the feeds aren't hit once per visitor.
+
+What it leaves out:
+
+- **My keys.** Nothing on the public site has one. OTX and URLhaus only run on my own machine.
+- **Links and domains.** Most links in advisories go to vendor help pages, and I don't want to call those malicious in public. That means it's mostly CVEs.
+- **Older reports.** It only pulls indicators from the 250 newest reports, to keep it quick.
+- **History.** It starts from scratch each time, so it can't show how something changed. A feed that fails shows as failing.

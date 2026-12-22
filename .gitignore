@@ -36,3 +36,4 @@ tools/lighthouse/renders/
 # Built for Vercel
 public/
 .vercel/
+.vercel-venv/

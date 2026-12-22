@@ -3,7 +3,7 @@
 import { BUOYS, createLighthouse } from "./lighthouse.js";
 import { createScene, PART_COLORS } from "./scene.js";
 
-const FROZEN = document.documentElement.hasAttribute("data-demo"); // the public demo has no server behind it
+const PUBLIC = document.documentElement.hasAttribute("data-public"); // my public site has no database behind it
 const REFRESH_MS = 15000;
 const PAGE = 100;
 const MAX_SLABS = 400;
@@ -44,7 +44,7 @@ function ago(iso) {
 const time = iso => el("time", { datetime: iso, title: iso ? new Date(iso).toLocaleString() : null, text: ago(iso) });
 const go = path => { location.hash = `#/${path}`; };
 async function api(path) {
-  if (FROZEN) return (await import("./demo-api.js")).demoApi(path);
+  if (PUBLIC) return (await import("./site-data.js")).siteApi(path);
   const res = await fetch(`/dashboard-api${path}`, { cache: "no-store" });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(typeof body.detail === "string" ? body.detail : `the server answered ${res.status}`), { status: res.status });
@@ -104,7 +104,7 @@ function watch() {
     return;
   }
   show(pane(
-    el("h1", { text: `${plural(store.total, "indicator")} on watch. ${high ? `${num(high)} to look at first.` : "Nothing urgent."}` }),
+    el("h1", { text: `${plural(store.total, "indicator")} on watch. ${high ? `${num(high)} to look at first.` : `None scored ${HIGH} or more.`}` }),
     el("p", { class: "lead" }, `Each buoy is one source: ${num(t.active_sources)} switched on, ${num(t.failed_sources) === "0" ? "none" : num(t.failed_sources)} failing. Move over the water to steer the lamp. `, el("a", { class: "link", href: "#/collectors", text: "See every source" })),
     el("section", {}, el("h2", { text: "Highest confidence" }), el("ol", { class: "list" }, ...store.items.slice(0, 5).map(row))),
     store.records.length ? el("section", {}, el("h2", { text: "Latest reports" }), el("ul", { class: "says" }, ...store.records.slice(0, 5).map(r =>
@@ -219,7 +219,6 @@ function groupSources(sources) {
   const real = sources.filter(s => !s.is_demo).sort((a, b) => b.enabled - a.enabled || a.source_name.localeCompare(b.source_name)).map(tidy);
   const fake = sources.filter(s => s.is_demo).map(tidy);
   if (!fake.length) return real;
-  if (FROZEN) return [...real, ...fake.map(s => ({ ...s, demo: true }))]; // room for a buoy each
   const state = fake.some(s => s.state === "failing") ? "failing" : fake.some(s => s.state === "on") ? "on" : "off";
   real.splice(BUOYS.length - 1, 0, {
     name: "Synthetic feeds", demo: true, state, health: state === "on" ? "on" : state,
@@ -383,6 +382,12 @@ async function start() {
     });
   } catch { noSea(); }
   await refresh();
-  if (!FROZEN) setInterval(refresh, REFRESH_MS);
+  if (PUBLIC) {
+    const fresh = () => { $("fresh").textContent = `Updated ${ago(store.summary?.generated_at)}.`; };
+    fresh();
+    setInterval(fresh, 60_000);
+    // Taking a while or failing is fine here: the page already shows the last saved data.
+    (await import("./site-data.js")).newer().then(async yes => { if (yes) { await refresh(); fresh(); } }).catch(() => {});
+  } else setInterval(refresh, REFRESH_MS);
 }
 start();

@@ -401,6 +401,8 @@ See `docs/ARCHITECTURE.md` for the design notes.
 
 ## Module 6: dashboard
 
+A public version with real data from CISA and SANS is at https://beacon-tower-lac.vercel.app.
+
 I added a read-only 3D dashboard built around a lighthouse. Every buoy in the water is one of my sources, and every indicator is a slab that gets taller with its confidence. Opening one splits it into the parts of its score. No login, own port.
 
 ```mermaid
