@@ -1,8 +1,10 @@
-# NIGHTWATCH AI
+# Beacon-Tower
 
-NIGHTWATCH AI is an open-source threat intelligence platform I'm building. It starts with a collection layer. It pulls public threat intelligence from a set of
+Beacon-Tower is an open-source threat intelligence platform I'm building. It starts with a collection layer. It pulls public threat intelligence from a set of
 sources, cleans it up into one schema, removes duplicates, keeps track of how dependable each
 source has been, and shows all of that on a dashboard that reads straight from the database.
+
+It used to be called something else, which is why my settings still start with `NW_`. I kept that prefix so an existing `.env` file keeps working.
 
 I tried to be honest about what is tested and what isn't, so please read "What I verified" below.
 
@@ -399,7 +401,7 @@ See `docs/ARCHITECTURE.md` for the design notes.
 
 ## Module 6: dashboard
 
-I added a read-only 3D dashboard. Every indicator is a slab, and the taller it is the higher its confidence. Opening one splits it into the parts of its score. No login, own port.
+I added a read-only 3D dashboard built around a lighthouse. Every buoy in the water is one of my sources, and every indicator is a slab that gets taller with its confidence. Opening one splits it into the parts of its score. No login, own port.
 
 ```mermaid
 flowchart LR
@@ -437,13 +439,13 @@ flowchart LR
 
 ## Kubernetes (Helm)
 
-The chart is in `helm/nightwatch/`. It runs on kind or k3d. Full walkthrough in [docs/kubernetes.md](docs/kubernetes.md).
+The chart is in `helm/beacon-tower/`. It runs on kind or k3d. Full walkthrough in [docs/kubernetes.md](docs/kubernetes.md).
 
 ```bash
-kind create cluster --name nightwatch
-docker build -t nightwatch-collector:1.0 . && docker build -f docker/dashboard/Dockerfile -t nightwatch-dashboard:1.0 .
-kind load docker-image nightwatch-collector:1.0 nightwatch-dashboard:1.0 --name nightwatch
-helm install nightwatch helm/nightwatch -n nightwatch --create-namespace
+kind create cluster --name beacon-tower
+docker build -t beacon-tower-collector:1.0 . && docker build -f docker/dashboard/Dockerfile -t beacon-tower-dashboard:1.0 .
+kind load docker-image beacon-tower-collector:1.0 beacon-tower-dashboard:1.0 --name beacon-tower
+helm install beacon-tower helm/beacon-tower -n beacon-tower --create-namespace
 ```
 
 ```mermaid
@@ -473,7 +475,7 @@ flowchart LR
 Run the same checks locally:
 ```bash
 ruff check . && black --check . && mypy backend scripts && pytest --cov=backend --cov-fail-under=80
-helm lint helm/nightwatch
+helm lint helm/beacon-tower
 ```
 
 
