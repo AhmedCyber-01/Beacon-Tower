@@ -28,10 +28,10 @@ API request rate, p50/p95 latency, 5xx errors, queue depth, succeeded vs failed 
 - Grafana alert rule (provisioned): "Celery worker down". I did not set up a contact point, so it only shows in the Grafana UI until I add one.
 
 ## Trade-offs / honest notes
-- I pinned the images by version (Prometheus 2.55.1, Grafana 11.3.0, celery-exporter 0.10.10), but I wrote those versions without being able to pull them in my sandbox. If a tag doesn't exist, `CELERY_EXPORTER_IMAGE` can be overridden in `.env`.
+- I pinned the images by version (Prometheus 2.55.1, Grafana 11.3.0, celery-exporter 0.12.2).
 - Container health (CPU/memory per container) needs cAdvisor, which I left out. The "container health" panels are the API, worker, and database being up.
 - Metrics from the database are recomputed on each scrape; that's fine for this size.
-- I haven't started this stack myself yet; I validated the YAML/JSON and the Python side with tests.
+- GitHub Actions starts this stack on every push and checks that all Prometheus targets are up and that Grafana loaded the dashboard and the alert rule.
 
 ## Screenshot
 Grafana dashboard → `docs/screenshots/grafana-dashboard.png`

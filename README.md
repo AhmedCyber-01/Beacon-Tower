@@ -19,7 +19,7 @@ I tried to be honest about what is tested and what isn't, so please read "What I
 - [x] CI/CD: tests, Trivy, chart check, ghcr.io images, kind smoke test
 - [x] Terraform for a k3s node on AWS (validated, never applied)
 - [x] Self-hosted LLM in Compose and in Helm
-- [ ] Run the whole thing on a real cluster and add the screenshots (`docs/screenshots/`)
+- [ ] Run it on my own machine and add the Grafana, Actions and pods screenshots (`docs/screenshots/`)
 - [ ] Real authentication in front of the dashboard before exposing it beyond localhost
 
 ## Architecture
@@ -389,8 +389,7 @@ Only collect from sources you are permitted to access.
   reachable from my sandbox). They're tested against synthetic responses I shaped from their docs,
   so check the response fields against your real account first (`python -m scripts.live_check`).
   URLhaus now needs an Auth-Key; ransomware.live's free API is personal-use only, so read its terms.
-- **Not tested:** `docker compose` could not be run here (no image pulls). I read it carefully but
-  expect to fix small things on first run.
+- `docker compose` is started for real in GitHub Actions on every push.
 - `cisa.gov` and `isc.sans.edu` were blocked in my sandbox, so I used CISA's official GitHub mirror
   for the live demo. Both are in the default config.
 - Not built: auth beyond two API keys and fuzzy dedup. (Alembic migrations exist since Module 3.)
@@ -413,6 +412,8 @@ flowchart LR
 docker compose up -d --build api dashboard
 # then open http://127.0.0.1:8090
 ```
+
+![The dashboard with demo data](docs/screenshots/dashboard.png)
 
 Details and trade-offs are in [docs/module6-dashboard.md](docs/module6-dashboard.md).
 
@@ -487,11 +488,15 @@ terraform destroy
 ```
 
 
-## What I couldn't verify for the DevOps parts
+## What I checked in the DevOps parts, and what I didn't
 
-My sandbox has no Docker daemon, no cluster and no AWS account, so:
+GitHub Actions does the real test on every push:
 
-- `helm lint`, `helm template` and a kubeconform schema check pass, but I never ran `helm install` on a real cluster.
-- `terraform fmt` and `terraform validate` pass, but I never ran `plan` or `apply`.
-- The Compose stack, the nginx dashboard image and the monitoring stack were never started. I only validated their YAML/JSON.
-- The image versions (Prometheus 2.55.1, Grafana 11.3.0, celery-exporter 0.10.10, ollama 0.6.8) and `trivy-action@0.28.0` are from memory and may need a bump on first run.
+- It starts the whole Compose stack with monitoring and checks the API, the dashboard, the Prometheus targets, the Celery worker metric, and the Grafana dashboard and alert rule.
+- It installs the Helm chart on a kind cluster and checks the API and dashboard through a port-forward.
+
+Not tested yet:
+
+- Terraform passes `fmt` and `validate`, but I never ran `plan` or `apply`.
+- The Ollama option was never started, in Compose or in Helm.
+- Alerts, MISP and Splunk were only tested against mocked servers.

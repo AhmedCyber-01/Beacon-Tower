@@ -17,7 +17,7 @@ I wanted the page on its own port and I didn't want to expose the whole API. ngi
 - No login is fine for `127.0.0.1`. Before putting this on a network I'd set `NW_DASHBOARD_OPEN_READ=false` and put real authentication in front.
 - The graph layout is a simple ring layout I wrote myself. It is readable for ~12 entities but would need a force layout for more.
 - Polling every 15 s is simpler than websockets and good enough here.
-- I haven't built or run the nginx image in my sandbox (no Docker daemon there), so the first `docker compose up --build dashboard` on my laptop is the real test.
+- The nginx image is built, scanned and started in GitHub Actions on every push.
 
 ## What I'd improve
 Server-sent events for the live feed, a proper force-directed graph, and keyboard navigation for the graph nodes.

@@ -46,9 +46,9 @@ Every container: non-root, no privilege escalation, all capabilities dropped, re
 NetworkPolicies start from deny-all and then open only what is needed: dashboard → api, api/worker/beat → postgres and redis, worker → the internet on 443 (private ranges excluded), api → ollama. The model server has no egress at all; only the one-off pull Job can reach the internet.
 
 ## Things I'm not sure about / trade-offs
-- kind's default network plugin does **not** enforce NetworkPolicies. They're applied but only Calico, Cilium or k3s actually enforce them.
+- NetworkPolicies only work if the cluster's network plugin enforces them. Older kind versions ignore them; Calico, Cilium and k3s enforce them.
 - Migrations run in an init container of the API, so I keep `api.replicas: 1`. With more replicas I'd move them to a Job.
-- I rendered and schema-checked the chart (`helm lint`, `helm template`, kubeconform). I could not run it in a real cluster in my sandbox, so the first `helm install` on kind is the real test; read-only root filesystems on Postgres/Redis/Ollama are what I'd check first if a pod crash-loops.
+- GitHub Actions installs this chart on a real kind cluster on every push to `main` and checks that the API and dashboard answer. The Ollama option is only rendered and schema-checked, never started.
 - Postgres and Redis are single-replica StatefulSets. For anything real I'd use a managed database or an operator.
 
 ## Screenshot
