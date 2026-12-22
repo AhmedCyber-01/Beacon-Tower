@@ -8,9 +8,9 @@
 
 ## Why I built it
 
-Security teams publish new warnings all the time. When I started collecting them, I kept asking myself the same question: how much should I believe each one?
+At night, a ship can't see the rocks until it's too late. Companies have the same problem with cyber threats. The warnings are out there, but they're scattered all over the internet.
 
-I wanted a score that would answer that. I also didn't want a score I couldn't explain, so Beacon-Tower shows its reasons every time.
+So I built a lighthouse. Beacon-Tower gathers those warnings in one place and lights up the dangers to look at first.
 
 ## How it works
 
