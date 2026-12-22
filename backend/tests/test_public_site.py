@@ -55,7 +55,7 @@ def live(monkeypatch):
 def test_function_builds_once_and_lets_vercel_cache_it(live, monkeypatch):
     module, url = live
     calls = []
-    monkeypatch.setattr(module, "build", lambda: calls.append(1) or {"ok": True})
+    monkeypatch.setattr(module, "build", lambda: calls.append(1) or b'{"ok":true}')
     for _ in range(3):
         answer = httpx.get(url, trust_env=False)
         assert answer.content == b'{"ok":true}'

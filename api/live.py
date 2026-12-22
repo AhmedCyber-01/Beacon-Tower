@@ -13,7 +13,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend.public_site import build, to_json  # noqa: E402
+
+def build() -> bytes:
+    # Imported here so that a broken install gives a clean 503 and a log line, not a crash page.
+    from backend import public_site
+
+    return public_site.to_json(public_site.build())
+
 
 FRESH_SECONDS = 3600
 RETRY_SECONDS = 300
@@ -28,8 +34,9 @@ def current() -> bytes | None:
         until, body = _saved
         if time.monotonic() >= until:
             try:
-                body, keep = to_json(build()), FRESH_SECONDS
-            except Exception:
+                body, keep = build(), FRESH_SECONDS
+            except Exception as error:
+                handler.reason = f"{type(error).__name__} {getattr(error, 'name', '')}"
                 logging.getLogger("beacon-tower").exception("could not build the public data")
                 body, keep = None, RETRY_SECONDS
             _saved = (time.monotonic() + keep, body)
@@ -37,6 +44,8 @@ def current() -> bytes | None:
 
 
 class handler(BaseHTTPRequestHandler):  # noqa: N801  (Vercel looks for this name)
+    reason = ""
+
     def do_GET(self) -> None:
         # A made-up query string would skip Vercel's cache, so it isn't allowed.
         if "?" in self.path:
@@ -55,5 +64,7 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801  (Vercel looks for this nam
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", cache)
         self.send_header("Content-Length", str(len(body)))
+        if self.reason:
+            self.send_header("X-Reason", self.reason)
         self.end_headers()
         self.wfile.write(body)
