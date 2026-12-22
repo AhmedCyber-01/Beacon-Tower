@@ -117,7 +117,7 @@ services:
     restart: unless-stopped
     ports: ["127.0.0.1:${NW_DASHBOARD_PORT:-8090}:8080"]  # own port, localhost only
     read_only: true
-    tmpfs: [/tmp, "/etc/nginx/conf.d:uid=101,gid=101"]
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks: [backend, frontend]

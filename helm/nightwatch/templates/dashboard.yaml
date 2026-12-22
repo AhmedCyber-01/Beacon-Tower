@@ -36,10 +36,8 @@ spec:
           {{- include "nightwatch.containerSecurity" . | nindent 10 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
-            - {name: conf, mountPath: /etc/nginx/conf.d}
       volumes:
         - {name: tmp, emptyDir: {sizeLimit: 32Mi}}
-        - {name: conf, emptyDir: {sizeLimit: 1Mi}}
 ---
 apiVersion: v1
 kind: Service
