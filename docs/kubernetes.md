@@ -1,34 +1,34 @@
 # Kubernetes and Helm
 
 ## What I added
-A Helm chart in `helm/nightwatch/` with the API, worker, beat, dashboard, PostgreSQL, Redis, and optionally Ollama and a celery-exporter. I wrote the manifests myself instead of pulling Bitnami subcharts, because I wanted to see and control every securityContext and every NetworkPolicy.
+A Helm chart in `helm/beacon-tower/` with the API, worker, beat, dashboard, PostgreSQL, Redis, and optionally Ollama and a celery-exporter. I wrote the manifests myself instead of pulling Bitnami subcharts, because I wanted to see and control every securityContext and every NetworkPolicy.
 
 ## Run it on kind
 ```bash
-kind create cluster --name nightwatch
-docker build -t nightwatch-collector:1.0 .
-docker build -f docker/dashboard/Dockerfile -t nightwatch-dashboard:1.0 .
-kind load docker-image nightwatch-collector:1.0 nightwatch-dashboard:1.0 --name nightwatch
+kind create cluster --name beacon-tower
+docker build -t beacon-tower-collector:1.0 .
+docker build -f docker/dashboard/Dockerfile -t beacon-tower-dashboard:1.0 .
+kind load docker-image beacon-tower-collector:1.0 beacon-tower-dashboard:1.0 --name beacon-tower
 
-helm install nightwatch helm/nightwatch -n nightwatch --create-namespace
-kubectl -n nightwatch get pods -w
+helm install beacon-tower helm/beacon-tower -n beacon-tower --create-namespace
+kubectl -n beacon-tower get pods -w
 
-kubectl -n nightwatch port-forward svc/nightwatch-nightwatch-api 8001:8000
-kubectl -n nightwatch port-forward svc/nightwatch-nightwatch-dashboard 8090:80
+kubectl -n beacon-tower port-forward svc/beacon-tower-api 8001:8000
+kubectl -n beacon-tower port-forward svc/beacon-tower-dashboard 8090:80
 curl http://127.0.0.1:8001/health
 ```
-For k3d it is the same with `k3d cluster create nightwatch` and `k3d image import ... -c nightwatch`.
+For k3d it is the same with `k3d cluster create beacon-tower` and `k3d image import ... -c beacon-tower`.
 
 Local checks that don't need a cluster:
 ```bash
-helm lint helm/nightwatch
-helm template t helm/nightwatch --set ollama.enabled=true --set monitoring.enabled=true | kubeconform -strict -kubernetes-version 1.30.0 -summary
+helm lint helm/beacon-tower
+helm template t helm/beacon-tower --set ollama.enabled=true --set monitoring.enabled=true | kubeconform -strict -kubernetes-version 1.30.0 -summary
 ```
 
 ## Local LLM and monitoring on Kubernetes
 ```bash
-helm upgrade nightwatch helm/nightwatch -n nightwatch --set ollama.enabled=true     # pulls llama3.2:1b through a one-off Job
-helm upgrade nightwatch helm/nightwatch -n nightwatch --set monitoring.enabled=true # adds celery-exporter
+helm upgrade beacon-tower helm/beacon-tower -n beacon-tower --set ollama.enabled=true     # pulls llama3.2:1b through a one-off Job
+helm upgrade beacon-tower helm/beacon-tower -n beacon-tower --set monitoring.enabled=true # adds celery-exporter
 ```
 The model server has no outbound network at all. The pull Job starts its own temporary server, writes the model into the shared volume and exits.
 
@@ -36,8 +36,8 @@ The model server has no outbound network at all. The pull Job starts its own tem
 Nothing secret is in `values.yaml`. On first install the chart generates random passwords and API keys into a Secret and keeps them on upgrades (it looks the Secret up). To use my own, I create a Secret with `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `NW_ADMIN_API_KEY`, `NW_READ_API_KEY`, `NW_DATABASE_URL`, `NW_REDIS_URL` and set `secrets.existingSecret`. Source and alert credentials (`NW_CRED_*`) go in separate Secrets I create by hand, and only the worker mounts them (the API gets its own LLM-key Secret), same split as in Compose.
 
 ```bash
-kubectl -n nightwatch create secret generic nightwatch-worker-creds --from-literal=NW_CRED_OTX_API_KEY=...
-helm upgrade nightwatch helm/nightwatch -n nightwatch --set secrets.workerCredentialsSecret=nightwatch-worker-creds
+kubectl -n beacon-tower create secret generic beacon-tower-worker-creds --from-literal=NW_CRED_OTX_API_KEY=...
+helm upgrade beacon-tower helm/beacon-tower -n beacon-tower --set secrets.workerCredentialsSecret=beacon-tower-worker-creds
 ```
 
 ## Hardening
@@ -52,4 +52,4 @@ NetworkPolicies start from deny-all and then open only what is needed: dashboard
 - Postgres and Redis are single-replica StatefulSets. For anything real I'd use a managed database or an operator.
 
 ## Screenshot
-`kubectl -n nightwatch get pods` → `docs/screenshots/pods-running.png`
+`kubectl -n beacon-tower get pods` → `docs/screenshots/pods-running.png`

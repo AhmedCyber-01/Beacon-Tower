@@ -1,8 +1,8 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-config
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-config
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
 data:
   {{- range $k, $v := .Values.config }}
   {{ $k }}: {{ $v | quote }}

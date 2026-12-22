@@ -1,17 +1,17 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-redis
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-redis
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
     app.kubernetes.io/component: redis
 spec:
-  serviceName: {{ include "nightwatch.fullname" . }}-redis
+  serviceName: {{ include "beacon-tower.fullname" . }}-redis
   replicas: 1
   selector:
-    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "redis") | nindent 6 }}
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "redis") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "nightwatch.selector" (dict "root" . "component" "redis") | nindent 8 }}
+      labels: {{- include "beacon-tower.selector" (dict "root" . "component" "redis") | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -28,9 +28,9 @@ spec:
           ports: [{name: redis, containerPort: 6379}]
           env:
             - name: REDIS_PASSWORD
-              valueFrom: {secretKeyRef: {name: {{ include "nightwatch.secretName" . }}, key: REDIS_PASSWORD}}
+              valueFrom: {secretKeyRef: {name: {{ include "beacon-tower.secretName" . }}, key: REDIS_PASSWORD}}
             - name: REDISCLI_AUTH
-              valueFrom: {secretKeyRef: {name: {{ include "nightwatch.secretName" . }}, key: REDIS_PASSWORD}}
+              valueFrom: {secretKeyRef: {name: {{ include "beacon-tower.secretName" . }}, key: REDIS_PASSWORD}}
           readinessProbe:
             exec: {command: ["redis-cli", "ping"]}
             periodSeconds: 5
@@ -39,7 +39,7 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 20
           resources: {{- toYaml .Values.redis.resources | nindent 12 }}
-          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          {{- include "beacon-tower.containerSecurity" . | nindent 10 }}
           volumeMounts: [{name: data, mountPath: /data}]
       {{- if not .Values.redis.persistence.enabled }}
       volumes: [{name: data, emptyDir: {}}]
@@ -58,8 +58,8 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-redis
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-redis
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
 spec:
-  selector: {{- include "nightwatch.selector" (dict "root" . "component" "redis") | nindent 4 }}
+  selector: {{- include "beacon-tower.selector" (dict "root" . "component" "redis") | nindent 4 }}
   ports: [{name: redis, port: 6379, targetPort: redis}]

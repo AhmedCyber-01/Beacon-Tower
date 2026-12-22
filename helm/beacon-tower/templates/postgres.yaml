@@ -1,17 +1,17 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-postgres
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-postgres
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
     app.kubernetes.io/component: postgres
 spec:
-  serviceName: {{ include "nightwatch.fullname" . }}-postgres
+  serviceName: {{ include "beacon-tower.fullname" . }}-postgres
   replicas: 1
   selector:
-    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "postgres") | nindent 6 }}
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "postgres") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "nightwatch.selector" (dict "root" . "component" "postgres") | nindent 8 }}
+      labels: {{- include "beacon-tower.selector" (dict "root" . "component" "postgres") | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -25,20 +25,20 @@ spec:
           image: {{ .Values.postgres.image }}
           ports: [{name: pg, containerPort: 5432}]
           env:
-            - {name: POSTGRES_USER, value: nightwatch}
-            - {name: POSTGRES_DB, value: nightwatch}
+            - {name: POSTGRES_USER, value: beacon_tower}
+            - {name: POSTGRES_DB, value: beacon_tower}
             - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
             - name: POSTGRES_PASSWORD
-              valueFrom: {secretKeyRef: {name: {{ include "nightwatch.secretName" . }}, key: POSTGRES_PASSWORD}}
+              valueFrom: {secretKeyRef: {name: {{ include "beacon-tower.secretName" . }}, key: POSTGRES_PASSWORD}}
           readinessProbe:
-            exec: {command: ["pg_isready", "-U", "nightwatch", "-d", "nightwatch"]}
+            exec: {command: ["pg_isready", "-U", "beacon_tower", "-d", "beacon_tower"]}
             periodSeconds: 5
           livenessProbe:
-            exec: {command: ["pg_isready", "-U", "nightwatch", "-d", "nightwatch"]}
+            exec: {command: ["pg_isready", "-U", "beacon_tower", "-d", "beacon_tower"]}
             initialDelaySeconds: 30
             periodSeconds: 20
           resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
-          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          {{- include "beacon-tower.containerSecurity" . | nindent 10 }}
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
             - {name: run, mountPath: /var/run/postgresql}
@@ -63,8 +63,8 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-postgres
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-postgres
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
 spec:
-  selector: {{- include "nightwatch.selector" (dict "root" . "component" "postgres") | nindent 4 }}
+  selector: {{- include "beacon-tower.selector" (dict "root" . "component" "postgres") | nindent 4 }}
   ports: [{name: pg, port: 5432, targetPort: pg}]

@@ -1,0 +1,10 @@
+Beacon-Tower is installing in namespace {{ .Release.Namespace }}.
+
+  kubectl -n {{ .Release.Namespace }} get pods
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "beacon-tower.fullname" . }}-api 8001:{{ .Values.api.port }}
+{{- if .Values.dashboard.enabled }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "beacon-tower.fullname" . }}-dashboard 8090:80
+{{- end }}
+
+API keys live in the Secret {{ include "beacon-tower.secretName" . }}:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "beacon-tower.secretName" . }} -o jsonpath='{.data.NW_ADMIN_API_KEY}' | base64 -d

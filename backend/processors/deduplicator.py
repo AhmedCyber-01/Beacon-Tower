@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from backend.database.models import IntelligenceRecord, RawDocument
 from backend.processors.validator import IntelligenceEvent
 
-_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://nightwatch.local/events")
+_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://beacon-tower.local/events")
 _MUTABLE_FIELDS = (
     "title",
     "description",

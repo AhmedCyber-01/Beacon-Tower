@@ -216,7 +216,7 @@ def test_csv_and_json_export_keep_demo_out_unless_asked(client):
 
 # ---- TAXII --------------------------------------------------------------------------------
 
-TAXII = "/taxii2/roots/nightwatch/"
+TAXII = "/taxii2/roots/beacon-tower/"
 
 
 def test_taxii_requires_credentials_and_accepts_api_key_or_basic(client):
@@ -304,7 +304,7 @@ def test_misp_event_maps_types_and_marks_demo(world):
     assert cve["to_ids"] is False
     assert (
         with_demo["info"].startswith("DEMO DATA")
-        and {"name": "nightwatch:demo-data"} in with_demo["Tag"]
+        and {"name": "beacon-tower:demo-data"} in with_demo["Tag"]
     )
     assert not event["info"].startswith("DEMO DATA")
     assert all("DEMO" not in a["comment"] for a in event["Attribute"])

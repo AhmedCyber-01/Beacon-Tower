@@ -70,7 +70,7 @@ def test_demo_data_is_excluded_by_default_and_labelled_when_included(seeded):
     assert "198.51.100.23" not in without and "DEMO DATA" not in without
     demo_objects = [o for o in with_demo["objects"] if "DEMO DATA" in o.get("name", "")]
     assert demo_objects and all(
-        o["labels"] == ["demo-data"] and o["x_nightwatch_demo"] for o in demo_objects
+        o["labels"] == ["demo-data"] and o["x_beacon_tower_demo"] for o in demo_objects
     )
     assert any("198.51.100.23" in o.get("pattern", "") for o in demo_objects)
 
@@ -122,7 +122,7 @@ def test_enrichment_is_carried_as_custom_properties(seeded):
         )
         session.commit()
         vuln = next(o for o in build_bundle(session)["objects"] if o["type"] == "vulnerability")
-    assert vuln["x_nightwatch_epss"] == {"epss": 0.9}
+    assert vuln["x_beacon_tower_epss"] == {"epss": 0.9}
     assert vuln["external_references"][0]["external_id"] == "CVE-2024-3400"
 
 

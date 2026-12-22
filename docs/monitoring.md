@@ -8,14 +8,14 @@ cp .env.example .env        # fill in the passwords, including GRAFANA_ADMIN_PAS
 docker compose --profile monitoring up -d --build
 ```
 
-- Prometheus: http://127.0.0.1:9090 (Status → Targets should show `nightwatch-api` and `celery` as UP)
-- Grafana: http://127.0.0.1:3000, user `admin`, the password from `.env`. The dashboard is in the NIGHTWATCH folder.
+- Prometheus: http://127.0.0.1:9090 (Status → Targets should show `beacon-tower-api` and `celery` as UP)
+- Grafana: http://127.0.0.1:3000, user `admin`, the password from `.env`. The dashboard is in the Beacon-Tower folder.
 
 ## What the metrics are
 | Where | Metric | Why |
 |---|---|---|
-| API | `nightwatch_http_requests_total`, `nightwatch_http_request_seconds` | request rate, errors, latency |
-| API (from the database at scrape time) | `nightwatch_collection_runs_total`, `nightwatch_collector_last_success_timestamp_seconds`, `nightwatch_sources`, `nightwatch_records` … | collector runs and freshness |
+| API | `beacon_tower_http_requests_total`, `beacon_tower_http_request_seconds` | request rate, errors, latency |
+| API (from the database at scrape time) | `beacon_tower_collection_runs_total`, `beacon_tower_collector_last_success_timestamp_seconds`, `beacon_tower_sources`, `beacon_tower_records` … | collector runs and freshness |
 | celery-exporter | `celery_queue_length`, `celery_task_succeeded_total`, `celery_task_failed_total`, `celery_task_runtime`, `celery_worker_up` | queue depth, success/failure, duration, worker health |
 
 I turned on `worker_send_task_events` in Celery, because the exporter needs events for the task counters.

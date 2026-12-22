@@ -1,0 +1,207 @@
+{{- if .Values.networkPolicies.enabled }}
+# Everything is denied first, then each path I need is opened one by one.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-default-deny
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-allow-dns
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-api
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "api") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "dashboard") | nindent 8 }}
+        {{- include "beacon-tower.peer" (dict "root" . "component" "worker") | nindent 8 }}
+        {{- include "beacon-tower.peer" (dict "root" . "component" "beat") | nindent 8 }}
+        {{- range .Values.networkPolicies.ingressFromNamespaces }}
+        - namespaceSelector: {matchLabels: {{ toJson . }}}
+        {{- end }}
+      ports: [{port: {{ .Values.api.port }}}]
+  egress:
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "postgres") | nindent 8 }}
+      ports: [{port: 5432}]
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "redis") | nindent 8 }}
+      ports: [{port: 6379}]
+    {{- if .Values.ollama.enabled }}
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "ollama") | nindent 8 }}
+      ports: [{port: 11434}]
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-worker
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "worker") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "postgres") | nindent 8 }}
+      ports: [{port: 5432}]
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "redis") | nindent 8 }}
+      ports: [{port: 6379}]
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "api") | nindent 8 }}
+      ports: [{port: {{ .Values.api.port }}}]
+    # Collecting from sources: the internet only, never the cluster's private ranges.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports:
+        {{- range .Values.networkPolicies.workerEgressPorts }}
+        - {port: {{ . }}}
+        {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-beat
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "beat") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "redis") | nindent 8 }}
+      ports: [{port: 6379}]
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "postgres") | nindent 8 }}
+      ports: [{port: 5432}]
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "api") | nindent 8 }}
+      ports: [{port: {{ .Values.api.port }}}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-postgres
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "postgres") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "api") | nindent 8 }}
+        {{- include "beacon-tower.peer" (dict "root" . "component" "worker") | nindent 8 }}
+        {{- include "beacon-tower.peer" (dict "root" . "component" "beat") | nindent 8 }}
+      ports: [{port: 5432}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-redis
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "redis") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "api") | nindent 8 }}
+        {{- include "beacon-tower.peer" (dict "root" . "component" "worker") | nindent 8 }}
+        {{- include "beacon-tower.peer" (dict "root" . "component" "beat") | nindent 8 }}
+        {{- if .Values.monitoring.enabled }}
+        {{- include "beacon-tower.peer" (dict "root" . "component" "celery-exporter") | nindent 8 }}
+        {{- end }}
+      ports: [{port: 6379}]
+{{- if .Values.dashboard.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-dashboard
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "dashboard") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: {{ .Values.dashboard.port }}}]
+  egress:
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "api") | nindent 8 }}
+      ports: [{port: {{ .Values.api.port }}}]
+{{- end }}
+{{- if .Values.ollama.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-ollama
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "ollama") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "api") | nindent 8 }}
+      ports: [{port: 11434}]
+  egress: []   # the model server itself can not reach out
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-ollama-pull
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "ollama-pull") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    # Only this one-off Job may reach the internet (to download the model).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports: [{port: 443}]
+{{- end }}
+{{- if .Values.monitoring.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "beacon-tower.fullname" . }}-celery-exporter
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "celery-exporter") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: 9808}]
+  egress:
+    - to:
+        {{- include "beacon-tower.peer" (dict "root" . "component" "redis") | nindent 8 }}
+      ports: [{port: 6379}]
+{{- end }}
+{{- end }}

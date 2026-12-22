@@ -23,7 +23,7 @@ from backend.security.sanitizer import redact
 from backend.security.url_guard import Resolver, UrlPolicy, system_resolver
 from backend.utils import utcnow
 
-log = logging.getLogger("nightwatch.runner")
+log = logging.getLogger("beacon-tower.runner")
 
 
 @dataclass

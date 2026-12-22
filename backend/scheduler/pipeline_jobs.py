@@ -18,7 +18,7 @@ from backend.scheduler.locks import Coordinator
 from backend.scoring.runner import score_pending
 from backend.utils import utcnow
 
-log = logging.getLogger("nightwatch.pipeline")
+log = logging.getLogger("beacon-tower.pipeline")
 
 
 def run_extraction(
@@ -90,16 +90,16 @@ def run_scoring(
         coordinator.release_lock("score", token)
 
 
-@celery_app.task(name="nightwatch.extract_pending")
+@celery_app.task(name="beacon-tower.extract_pending")
 def extract_pending_task() -> dict[str, Any]:
     return run_extraction(get_session_factory(), get_settings(), get_coordinator())
 
 
-@celery_app.task(name="nightwatch.enrich_pending")
+@celery_app.task(name="beacon-tower.enrich_pending")
 def enrich_pending_task() -> dict[str, Any]:
     return run_enrichment(get_session_factory(), get_settings(), get_coordinator())
 
 
-@celery_app.task(name="nightwatch.score_pending")
+@celery_app.task(name="beacon-tower.score_pending")
 def score_pending_task() -> dict[str, Any]:
     return run_scoring(get_session_factory(), get_settings(), get_coordinator())

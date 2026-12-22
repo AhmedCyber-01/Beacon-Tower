@@ -46,8 +46,8 @@ def push_indicators(
         client = SafeHttpClient(settings, channel.policy(), transport=transport, resolver=resolver)
         for obs in rows:
             body = {
-                "sourcetype": "nightwatch:indicator",
-                "source": "nightwatch-ai",
+                "sourcetype": "beacon-tower:indicator",
+                "source": "beacon-tower",
                 "event": {
                     "type": obs.obs_type,
                     "indicator": obs.value,

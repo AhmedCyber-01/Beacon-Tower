@@ -1,6 +1,6 @@
-# Where NIGHTWATCH AI fits
+# Where Beacon-Tower fits
 
-I'm building NIGHTWATCH AI as a portfolio project, but I don't want it to be "OpenCTI with a different skin." This is my attempt to work out why it should exist, what I'm going to build because of that, and what I'm only going to try.
+I'm building Beacon-Tower as a portfolio project, but I don't want it to be "OpenCTI with a different skin." This is my attempt to work out why it should exist, what I'm going to build because of that, and what I'm only going to try.
 
 A caveat: this is based on what I already know about OpenCTI, MISP and IntelOwl. I haven't re-checked their latest releases. OpenCTI in particular ships AI features quickly, so I'll verify every competitor claim here before it goes in the main README.
 
@@ -19,7 +19,7 @@ Three gaps stood out:
 2. Intel and detection stay separate. Rules get drafted but never tested against real logs.
 3. Scores and AI summaries are asserted, not backed by visible evidence.
 
-Some things I'm **not** going to pitch as differentiators, because the others already have them: STIX export, confidence scores, score decay and ATT&CK mapping. MISP and OpenCTI both have decay models. I'm still building these because they're needed, but they aren't why NIGHTWATCH exists.
+Some things I'm **not** going to pitch as differentiators, because the others already have them: STIX export, confidence scores, score decay and ATT&CK mapping. MISP and OpenCTI both have decay models. I'm still building these because they're needed, but they aren't why Beacon-Tower exists.
 
 ## The idea
 

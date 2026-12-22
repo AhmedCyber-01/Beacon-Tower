@@ -33,7 +33,7 @@ from backend.security.http_client import SafeHttpClient
 from backend.security.sanitizer import clean_text
 from backend.security.url_guard import Resolver, system_resolver
 
-log = logging.getLogger("nightwatch.ai")
+log = logging.getLogger("beacon-tower.ai")
 KINDS = tuple(SCHEMAS)
 NOTICE = "Written by a language model from the report text. It can be wrong. Check the source."
 FALLBACK_NOTICE = "No model answer was used. This is a plain extract of the report."

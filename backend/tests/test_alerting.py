@@ -230,7 +230,7 @@ def test_splunk_hec_carries_the_raw_value_and_the_token_header():
     )
     assert seen["headers"]["authorization"] == "Splunk hec-token"
     assert seen["body"]["event"]["indicator"] == "evil.example"
-    assert seen["body"]["index"] == "main" and seen["body"]["sourcetype"] == "nightwatch:alert"
+    assert seen["body"]["index"] == "main" and seen["body"]["sourcetype"] == "beacon-tower:alert"
     assert channel.policy().http_hosts == {"splunk.local"}
 
 

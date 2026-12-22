@@ -37,7 +37,7 @@ def test_log_lines_are_json_and_carry_the_correlation_id():
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
     handler.setFormatter(JsonFormatter())
-    log = logging.getLogger("nightwatch.test")
+    log = logging.getLogger("beacon-tower.test")
     log.addHandler(handler)
     token = correlation_id.set("abc123abc123")
     try:
@@ -61,12 +61,13 @@ def test_metrics_endpoint_exposes_http_and_database_counts(client, factory, make
     client.get("/api/v1/sources", headers=READER)
     text = client.get("/metrics").text
     assert (
-        'nightwatch_http_requests_total{method="GET",route="/api/v1/sources",status="200"}' in text
+        'beacon_tower_http_requests_total{method="GET",route="/api/v1/sources",status="200"}'
+        in text
     )
-    assert "nightwatch_database_up 1.0" in text
-    assert "nightwatch_records 1.0" in text
-    assert "nightwatch_records_awaiting_extraction 1.0" in text
-    assert 'nightwatch_sources{health="never_run"} 1.0' in text
+    assert "beacon_tower_database_up 1.0" in text
+    assert "beacon_tower_records 1.0" in text
+    assert "beacon_tower_records_awaiting_extraction 1.0" in text
+    assert 'beacon_tower_sources{health="never_run"} 1.0' in text
 
 
 def test_metrics_survive_a_broken_database(factory):
@@ -75,7 +76,7 @@ def test_metrics_survive_a_broken_database(factory):
             raise RuntimeError("db down")
 
     families = list(DatabaseCollector(Broken()).collect())  # type: ignore[arg-type]
-    assert families[0].name == "nightwatch_database_up"
+    assert families[0].name == "beacon_tower_database_up"
     assert families[0].samples[0].value == 0
 
 
@@ -98,8 +99,8 @@ def test_collector_run_metrics(factory, make_source):
     families = {f.name: f for f in DatabaseCollector(factory).collect()}
     runs = {
         tuple(s.labels.values()): s.value
-        for s in families["nightwatch_collection_runs"].samples
+        for s in families["beacon_tower_collection_runs"].samples
         if s.name.endswith("_total")
     }
     assert runs[("Feed M", "success")] == 2 and runs[("Feed M", "failed")] == 1
-    assert families["nightwatch_collector_last_success_timestamp_seconds"].samples
+    assert families["beacon_tower_collector_last_success_timestamp_seconds"].samples

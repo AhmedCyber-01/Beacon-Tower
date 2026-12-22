@@ -12,6 +12,6 @@ terraform {
 provider "aws" {
   region = var.region
   default_tags {
-    tags = { Project = "nightwatch-ai", ManagedBy = "terraform" }
+    tags = { Project = "beacon-tower", ManagedBy = "terraform" }
   }
 }

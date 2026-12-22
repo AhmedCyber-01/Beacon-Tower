@@ -26,7 +26,7 @@ class Coordinator(Protocol):
 
 
 class RedisCoordinator:
-    def __init__(self, client: redis.Redis, prefix: str = "nightwatch"):
+    def __init__(self, client: redis.Redis, prefix: str = "beacon-tower"):
         self.client = client
         self.prefix = prefix
 

@@ -1,36 +1,36 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-worker
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-worker
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
     app.kubernetes.io/component: worker
 spec:
   replicas: {{ .Values.worker.replicas }}
   selector:
-    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "worker") | nindent 6 }}
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "worker") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "nightwatch.selector" (dict "root" . "component" "worker") | nindent 8 }}
+      labels: {{- include "beacon-tower.selector" (dict "root" . "component" "worker") | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "nightwatch.fullname" . }}
+      serviceAccountName: {{ include "beacon-tower.fullname" . }}
       automountServiceAccountToken: false
       securityContext: {{- toYaml .Values.securityContext | nindent 8 }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        {{- include "nightwatch.waitForApi" . | nindent 8 }}
+        {{- include "beacon-tower.waitForApi" . | nindent 8 }}
       containers:
         - name: worker
-          image: {{ include "nightwatch.image" . }}
+          image: {{ include "beacon-tower.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["celery", "-A", "backend.scheduler.celery_app", "worker", "-Q", {{ .Values.worker.queues | quote }}, "--concurrency={{ .Values.worker.concurrency }}", "--loglevel=info"]
           envFrom:
-            - configMapRef: {name: {{ include "nightwatch.fullname" . }}-config}
+            - configMapRef: {name: {{ include "beacon-tower.fullname" . }}-config}
             {{- if .Values.secrets.workerCredentialsSecret }}
             - secretRef: {name: {{ .Values.secrets.workerCredentialsSecret }}}
             {{- end }}
-          env: {{- include "nightwatch.commonEnv" . | nindent 12 }}
+          env: {{- include "beacon-tower.commonEnv" . | nindent 12 }}
           livenessProbe:
             exec: {command: ["sh", "-c", "celery -A backend.scheduler.celery_app inspect ping -d celery@$HOSTNAME --timeout 10"]}
             initialDelaySeconds: 60
@@ -38,7 +38,7 @@ spec:
             timeoutSeconds: 20
             failureThreshold: 3
           resources: {{- toYaml .Values.worker.resources | nindent 12 }}
-          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          {{- include "beacon-tower.containerSecurity" . | nindent 10 }}
           volumeMounts: [{name: tmp, mountPath: /tmp}]
       volumes:
         - name: tmp
@@ -47,36 +47,36 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-beat
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-beat
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
     app.kubernetes.io/component: beat
 spec:
   replicas: 1          # exactly one scheduler, never scale this
   strategy: {type: Recreate}
   selector:
-    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "beat") | nindent 6 }}
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "beat") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "nightwatch.selector" (dict "root" . "component" "beat") | nindent 8 }}
+      labels: {{- include "beacon-tower.selector" (dict "root" . "component" "beat") | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "nightwatch.fullname" . }}
+      serviceAccountName: {{ include "beacon-tower.fullname" . }}
       automountServiceAccountToken: false
       securityContext: {{- toYaml .Values.securityContext | nindent 8 }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        {{- include "nightwatch.waitForApi" . | nindent 8 }}
+        {{- include "beacon-tower.waitForApi" . | nindent 8 }}
       containers:
         - name: beat
-          image: {{ include "nightwatch.image" . }}
+          image: {{ include "beacon-tower.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["celery", "-A", "backend.scheduler.celery_app", "beat", "--loglevel=info", "-s", "/tmp/celerybeat-schedule"]
           envFrom:
-            - configMapRef: {name: {{ include "nightwatch.fullname" . }}-config}
-          env: {{- include "nightwatch.commonEnv" . | nindent 12 }}
+            - configMapRef: {name: {{ include "beacon-tower.fullname" . }}-config}
+          env: {{- include "beacon-tower.commonEnv" . | nindent 12 }}
           resources: {{- toYaml .Values.beat.resources | nindent 12 }}
-          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          {{- include "beacon-tower.containerSecurity" . | nindent 10 }}
           volumeMounts: [{name: tmp, mountPath: /tmp}]
       volumes:
         - name: tmp

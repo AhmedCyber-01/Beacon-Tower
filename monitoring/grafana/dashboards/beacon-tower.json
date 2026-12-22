@@ -1,8 +1,8 @@
 {
-  "uid": "nightwatch-overview",
-  "title": "NIGHTWATCH overview",
+  "uid": "beacon-tower-overview",
+  "title": "Beacon-Tower overview",
   "tags": [
-    "nightwatch"
+    "beacon-tower"
   ],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -30,7 +30,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status) (rate(nightwatch_http_requests_total[5m]))",
+          "expr": "sum by (status) (rate(beacon_tower_http_requests_total[5m]))",
           "legendFormat": "{{status}}",
           "datasource": {
             "type": "prometheus",
@@ -62,7 +62,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(nightwatch_http_request_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(beacon_tower_http_request_seconds_bucket[5m])))",
           "legendFormat": "p50",
           "datasource": {
             "type": "prometheus",
@@ -71,7 +71,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(nightwatch_http_request_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(beacon_tower_http_request_seconds_bucket[5m])))",
           "legendFormat": "p95",
           "datasource": {
             "type": "prometheus",
@@ -103,7 +103,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(nightwatch_http_requests_total{status=~\"5..\"}[5m]))",
+          "expr": "sum(rate(beacon_tower_http_requests_total{status=~\"5..\"}[5m]))",
           "legendFormat": "5xx/s",
           "datasource": {
             "type": "prometheus",
@@ -266,7 +266,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"nightwatch-api\"}",
+          "expr": "up{job=\"beacon-tower-api\"}",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -296,7 +296,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "nightwatch_database_up",
+          "expr": "beacon_tower_database_up",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -326,7 +326,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "nightwatch_sources",
+          "expr": "beacon_tower_sources",
           "legendFormat": "{{health}}",
           "datasource": {
             "type": "prometheus",
@@ -356,7 +356,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (source, status) (increase(nightwatch_collection_runs_total[1h]))",
+          "expr": "sum by (source, status) (increase(beacon_tower_collection_runs_total[1h]))",
           "legendFormat": "{{source}} {{status}}",
           "datasource": {
             "type": "prometheus",
@@ -386,7 +386,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(time() - nightwatch_collector_last_success_timestamp_seconds) / 60",
+          "expr": "(time() - beacon_tower_collector_last_success_timestamp_seconds) / 60",
           "legendFormat": "{{source}}",
           "datasource": {
             "type": "prometheus",

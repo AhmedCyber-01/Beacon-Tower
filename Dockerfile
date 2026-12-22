@@ -16,7 +16,7 @@ COPY alembic.ini ./alembic.ini
 COPY data ./data
 COPY scripts ./scripts
 
-RUN useradd --system --uid 10001 --no-create-home nightwatch
+RUN useradd --system --uid 10001 --no-create-home beacon-tower
 USER 10001
 
 EXPOSE 8000

@@ -21,7 +21,7 @@ from backend.security.sanitizer import redact
 from backend.security.url_guard import Resolver, UrlPolicy, system_resolver
 from backend.utils import utcnow
 
-log = logging.getLogger("nightwatch.enrichment")
+log = logging.getLogger("beacon-tower.enrichment")
 MAX_COOLDOWN_SECONDS = 3600
 MAX_BACKOFF_EXPONENT = 6
 

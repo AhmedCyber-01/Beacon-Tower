@@ -45,7 +45,7 @@ def attribute_for(obs: Observable) -> dict[str, Any] | None:
     if mapped is None:
         return None
     kind, category = mapped
-    note = f"NIGHTWATCH confidence {obs.confidence if obs.confidence is not None else 'n/a'}"
+    note = f"Beacon-Tower confidence {obs.confidence if obs.confidence is not None else 'n/a'}"
     if obs.is_demo:
         note = "DEMO DATA. " + note
     return {
@@ -76,12 +76,12 @@ def build_event(
     attributes = [a for a in (attribute_for(o) for o in rows) if a]
     stamp = (when or datetime.now()).strftime("%Y-%m-%d")
     demo = include_demo and any(o.is_demo for o in rows)
-    tags = [{"name": "tlp:amber"}, {"name": "nightwatch:export"}]
+    tags = [{"name": "tlp:amber"}, {"name": "beacon-tower:export"}]
     if demo:
-        tags.append({"name": "nightwatch:demo-data"})
+        tags.append({"name": "beacon-tower:demo-data"})
     return {
         "Event": {
-            "info": ("DEMO DATA: " if demo else "") + f"NIGHTWATCH AI indicators {stamp}",
+            "info": ("DEMO DATA: " if demo else "") + f"Beacon-Tower indicators {stamp}",
             "distribution": 0,
             "threat_level_id": 4,
             "analysis": 0,

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: beacon-tower
+description: Beacon-Tower threat intelligence platform (API, worker, beat, Redis, PostgreSQL, dashboard, optional Ollama and monitoring)
+type: application
+version: 0.1.0
+appVersion: "1.0"

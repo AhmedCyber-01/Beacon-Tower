@@ -17,7 +17,7 @@ from backend.observability import install_celery_hooks
 settings = get_settings()
 
 celery_app = Celery(
-    "nightwatch",
+    "beacon-tower",
     broker=settings.redis_url,
     backend=settings.redis_url,
     include=[
@@ -41,15 +41,15 @@ celery_app.conf.update(
     worker_send_task_events=True,
     task_send_sent_event=True,
     task_routes={
-        "nightwatch.dispatch_due_sources": {"queue": "maintenance"},
-        "nightwatch.maintenance": {"queue": "maintenance"},
-        "nightwatch.extract_pending": {"queue": "process"},
-        "nightwatch.enrich_pending": {"queue": "enrich"},
-        "nightwatch.score_pending": {"queue": "score"},
-        "nightwatch.evaluate_alerts": {"queue": "alert"},
-        "nightwatch.test_channel": {"queue": "alert"},
-        "nightwatch.push_misp": {"queue": "alert"},
-        "nightwatch.push_splunk": {"queue": "alert"},
+        "beacon-tower.dispatch_due_sources": {"queue": "maintenance"},
+        "beacon-tower.maintenance": {"queue": "maintenance"},
+        "beacon-tower.extract_pending": {"queue": "process"},
+        "beacon-tower.enrich_pending": {"queue": "enrich"},
+        "beacon-tower.score_pending": {"queue": "score"},
+        "beacon-tower.evaluate_alerts": {"queue": "alert"},
+        "beacon-tower.test_channel": {"queue": "alert"},
+        "beacon-tower.push_misp": {"queue": "alert"},
+        "beacon-tower.push_splunk": {"queue": "alert"},
     },
     result_expires=86400,
     # Must exceed the longest retry countdown or Redis re-delivers the task early.
@@ -58,28 +58,28 @@ celery_app.conf.update(
     task_publish_retry_policy={"max_retries": 2, "interval_start": 0, "interval_max": 1},
     beat_schedule={
         "dispatch-due-sources": {
-            "task": "nightwatch.dispatch_due_sources",
+            "task": "beacon-tower.dispatch_due_sources",
             "schedule": float(settings.scheduler_tick_seconds),
             "options": {"expires": settings.scheduler_tick_seconds},
         },
-        "maintenance": {"task": "nightwatch.maintenance", "schedule": 900.0},
+        "maintenance": {"task": "beacon-tower.maintenance", "schedule": 900.0},
         "extract-pending": {
-            "task": "nightwatch.extract_pending",
+            "task": "beacon-tower.extract_pending",
             "schedule": 60.0,
             "options": {"expires": 60},
         },
         "enrich-pending": {
-            "task": "nightwatch.enrich_pending",
+            "task": "beacon-tower.enrich_pending",
             "schedule": 120.0,
             "options": {"expires": 120},
         },
         "score-pending": {
-            "task": "nightwatch.score_pending",
+            "task": "beacon-tower.score_pending",
             "schedule": 180.0,
             "options": {"expires": 180},
         },
         "evaluate-alerts": {
-            "task": "nightwatch.evaluate_alerts",
+            "task": "beacon-tower.evaluate_alerts",
             "schedule": 120.0,
             "options": {"expires": 120},
         },

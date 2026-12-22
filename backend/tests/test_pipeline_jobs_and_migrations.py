@@ -72,8 +72,8 @@ def test_collection_to_stix_end_to_end(factory, make_source, settings, coordinat
         bundle = build_bundle(session)
     vulns = {o["name"]: o for o in bundle["objects"] if o["type"] == "vulnerability"}
     assert set(vulns) == {"CVE-2026-0001", "CVE-2026-0002"}
-    assert vulns["CVE-2026-0001"]["x_nightwatch_kev"]["in_kev"] is True
-    assert vulns["CVE-2026-0001"]["x_nightwatch_epss"]["epss"] == 0.5
+    assert vulns["CVE-2026-0001"]["x_beacon_tower_kev"]["in_kev"] is True
+    assert vulns["CVE-2026-0001"]["x_beacon_tower_epss"]["epss"] == 0.5
 
 
 def _alembic(url, *args):

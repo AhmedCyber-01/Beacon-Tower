@@ -16,7 +16,7 @@ from backend.database.models import Source
 from backend.errors import BlockedURLError
 from backend.security.url_guard import UrlPolicy, validate_onion_url, validate_url
 
-log = logging.getLogger("nightwatch.sources")
+log = logging.getLogger("beacon-tower.sources")
 
 _SECRET_WORDS = ("key", "token", "password", "secret", "cookie", "authorization_header")
 

@@ -50,7 +50,7 @@ def get_taxii_role(request: Request, key: str | None = Security(_header)) -> str
         raise HTTPException(
             status_code=401,
             detail="missing or invalid credentials",
-            headers={"WWW-Authenticate": 'Basic realm="nightwatch"'},
+            headers={"WWW-Authenticate": 'Basic realm="beacon-tower"'},
         )
     return role
 

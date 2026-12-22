@@ -10,12 +10,12 @@ data "aws_ssm_parameter" "ubuntu" {
 resource "aws_vpc" "this" {
   cidr_block           = var.vpc_cidr
   enable_dns_hostnames = true
-  tags                 = { Name = "nightwatch" }
+  tags                 = { Name = "beacon-tower" }
 }
 
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
-  tags   = { Name = "nightwatch" }
+  tags   = { Name = "beacon-tower" }
 }
 
 resource "aws_subnet" "public" {
@@ -23,7 +23,7 @@ resource "aws_subnet" "public" {
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, 1)
   availability_zone       = data.aws_availability_zones.available.names[0]
   map_public_ip_on_launch = true
-  tags                    = { Name = "nightwatch-public" }
+  tags                    = { Name = "beacon-tower-public" }
 }
 
 resource "aws_route_table" "public" {
@@ -32,7 +32,7 @@ resource "aws_route_table" "public" {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.this.id
   }
-  tags = { Name = "nightwatch-public" }
+  tags = { Name = "beacon-tower-public" }
 }
 
 resource "aws_route_table_association" "public" {
@@ -43,7 +43,7 @@ resource "aws_route_table_association" "public" {
 # Only two ports, and only from my address. Outbound is open so k3s and the collectors can
 # download things.
 resource "aws_security_group" "node" {
-  name_prefix = "nightwatch-"
+  name_prefix = "beacon-tower-"
   description = "k3s node: SSH and Kubernetes API from one CIDR"
   vpc_id      = aws_vpc.this.id
 
@@ -83,7 +83,7 @@ data "aws_iam_policy_document" "assume" {
 }
 
 resource "aws_iam_role" "node" {
-  name_prefix        = "nightwatch-node-"
+  name_prefix        = "beacon-tower-node-"
   assume_role_policy = data.aws_iam_policy_document.assume.json
 }
 
@@ -93,14 +93,14 @@ resource "aws_iam_role_policy_attachment" "ssm" {
 }
 
 resource "aws_iam_instance_profile" "node" {
-  name_prefix = "nightwatch-node-"
+  name_prefix = "beacon-tower-node-"
   role        = aws_iam_role.node.name
 }
 
 # ---- compute -------------------------------------------------------------------------------
 resource "aws_key_pair" "me" {
   count      = var.ssh_public_key == "" ? 0 : 1
-  key_name   = "nightwatch"
+  key_name   = "beacon-tower"
   public_key = var.ssh_public_key
 }
 
@@ -126,5 +126,5 @@ resource "aws_instance" "k3s" {
     volume_type = "gp3"
     encrypted   = true
   }
-  tags = { Name = "nightwatch-k3s" }
+  tags = { Name = "beacon-tower-k3s" }
 }

@@ -92,7 +92,9 @@ def create_app(
     settings: Settings | None = None, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
     settings = settings or get_settings()
-    app = FastAPI(title="NIGHTWATCH onion gateway", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="Beacon-Tower onion gateway", docs_url=None, redoc_url=None, openapi_url=None
+    )
     limiter = asyncio.Semaphore(2)
 
     @app.get("/health")

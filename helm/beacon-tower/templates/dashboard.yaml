@@ -2,16 +2,16 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-dashboard
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-dashboard
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
     app.kubernetes.io/component: dashboard
 spec:
   replicas: 1
   selector:
-    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "dashboard") | nindent 6 }}
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "dashboard") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "nightwatch.selector" (dict "root" . "component" "dashboard") | nindent 8 }}
+      labels: {{- include "beacon-tower.selector" (dict "root" . "component" "dashboard") | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -24,7 +24,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports: [{name: http, containerPort: {{ .Values.dashboard.port }}}]
           env:
-            - {name: API_UPSTREAM, value: "{{ include "nightwatch.fullname" . }}-api:{{ .Values.api.port }}"}
+            - {name: API_UPSTREAM, value: "{{ include "beacon-tower.fullname" . }}-api:{{ .Values.api.port }}"}
           readinessProbe:
             httpGet: {path: /, port: http}
             periodSeconds: 10
@@ -33,7 +33,7 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 20
           resources: {{- toYaml .Values.dashboard.resources | nindent 12 }}
-          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          {{- include "beacon-tower.containerSecurity" . | nindent 10 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
       volumes:
@@ -42,9 +42,9 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-dashboard
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-dashboard
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
 spec:
-  selector: {{- include "nightwatch.selector" (dict "root" . "component" "dashboard") | nindent 4 }}
+  selector: {{- include "beacon-tower.selector" (dict "root" . "component" "dashboard") | nindent 4 }}
   ports: [{name: http, port: 80, targetPort: http}]
 {{- end }}

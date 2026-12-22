@@ -19,7 +19,7 @@ from backend.api.routes import get_session
 from backend.stix.exporter import NAMESPACE, STIX_MEDIA_TYPE, build_bundle
 
 TAXII_MEDIA_TYPE = "application/taxii+json;version=2.1"
-ROOT = "nightwatch"
+ROOT = "beacon-tower"
 ROOT_PATH = f"/taxii2/roots/{ROOT}/"
 REAL_ID = str(uuid.uuid5(NAMESPACE, "taxii-collection:indicators"))
 DEMO_ID = str(uuid.uuid5(NAMESPACE, "taxii-collection:demo-data"))
@@ -34,7 +34,7 @@ def _reply(body: dict[str, Any]) -> JSONResponse:
 
 def _collection(collection_id: str) -> dict[str, Any]:
     if collection_id == REAL_ID:
-        title, description = "NIGHTWATCH indicators", "Indicators collected from public sources."
+        title, description = "Beacon-Tower indicators", "Indicators collected from public sources."
     elif collection_id == DEMO_ID:
         title = "DEMO DATA"
         description = "DEMO DATA: synthetic sample indicators. Not real intelligence."
@@ -57,7 +57,7 @@ def _objects(
     bundle = build_bundle(session, include_demo=collection_id == DEMO_ID, since=since, limit=5000)
     objects = bundle["objects"]
     if collection_id == DEMO_ID:
-        objects = [o for o in objects if o.get("x_nightwatch_demo") or o["type"] == "identity"]
+        objects = [o for o in objects if o.get("x_beacon_tower_demo") or o["type"] == "identity"]
     if types:
         objects = [o for o in objects if o["type"] in types]
     return objects
@@ -80,7 +80,7 @@ def _page(objects: list[dict[str, Any]], limit: int, next_: str | None) -> dict[
 def discovery() -> JSONResponse:
     return _reply(
         {
-            "title": "NIGHTWATCH AI TAXII server",
+            "title": "Beacon-Tower TAXII server",
             "description": "Read-only. Demo data is in its own collection.",
             "default": ROOT_PATH,
             "api_roots": [ROOT_PATH],
@@ -92,7 +92,7 @@ def discovery() -> JSONResponse:
 def api_root() -> JSONResponse:
     return _reply(
         {
-            "title": "NIGHTWATCH AI",
+            "title": "Beacon-Tower",
             "versions": [TAXII_MEDIA_TYPE],
             "max_content_length": 10 * 1024 * 1024,
         }

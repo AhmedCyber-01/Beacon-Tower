@@ -20,7 +20,7 @@ from backend.scheduler.locks import Coordinator
 from backend.security.sanitizer import clean_text, redact
 from backend.utils import utcnow
 
-log = logging.getLogger("nightwatch.alerts")
+log = logging.getLogger("beacon-tower.alerts")
 
 
 def run_alerts(
@@ -146,22 +146,22 @@ def publish_channels() -> None:
         log.warning("could not publish channel status", exc_info=True)
 
 
-@celery_app.task(name="nightwatch.evaluate_alerts")
+@celery_app.task(name="beacon-tower.evaluate_alerts")
 def evaluate_alerts_task() -> dict[str, Any]:
     return run_alerts(get_session_factory(), get_settings(), get_coordinator())
 
 
-@celery_app.task(name="nightwatch.test_channel")
+@celery_app.task(name="beacon-tower.test_channel")
 def test_channel_task(channel: str) -> dict[str, Any]:
     return run_test(get_session_factory(), get_settings(), channel)
 
 
-@celery_app.task(name="nightwatch.push_misp")
+@celery_app.task(name="beacon-tower.push_misp")
 def push_misp_task(min_confidence: int, include_demo: bool, limit: int) -> dict[str, Any]:
     return run_misp_push(get_session_factory(), get_settings(), min_confidence, include_demo, limit)
 
 
-@celery_app.task(name="nightwatch.push_splunk")
+@celery_app.task(name="beacon-tower.push_splunk")
 def push_splunk_task(min_confidence: int, include_demo: bool, limit: int) -> dict[str, Any]:
     return run_splunk_push(
         get_session_factory(), get_settings(), min_confidence, include_demo, limit

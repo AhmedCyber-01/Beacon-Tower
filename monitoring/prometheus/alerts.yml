@@ -1,5 +1,5 @@
 groups:
-  - name: nightwatch
+  - name: beacon-tower
     rules:
       - alert: CeleryWorkerDown
         expr: sum(celery_worker_up) == 0 or absent(celery_worker_up)
@@ -16,14 +16,14 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: More than 25% of Celery tasks failed in the last 15 minutes
-      - alert: NightwatchApiDown
-        expr: up{job="nightwatch-api"} == 0
+      - alert: BeaconTowerApiDown
+        expr: up{job="beacon-tower-api"} == 0
         for: 1m
         labels: {severity: critical}
         annotations:
           summary: Prometheus cannot scrape the API
       - alert: CollectorStale
-        expr: time() - nightwatch_collector_last_success_timestamp_seconds > 6 * 3600
+        expr: time() - beacon_tower_collector_last_success_timestamp_seconds > 6 * 3600
         for: 10m
         labels: {severity: warning}
         annotations:

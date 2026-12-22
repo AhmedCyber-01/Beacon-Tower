@@ -8,12 +8,12 @@ On every push and pull request:
 
 On a push to `main`, once those are green:
 4. **compose** (every push and pull request): starts the full Compose stack with monitoring and checks each service.
-5. **publish** (after everything else, including the kind test): builds both images and pushes them to `ghcr.io/<owner>/nightwatch-collector` and `nightwatch-dashboard`, tagged with the commit SHA. It uses the built-in `GITHUB_TOKEN`, so there is no secret to store.
+5. **publish** (after everything else, including the kind test): builds both images and pushes them to `ghcr.io/<owner>/beacon-tower-collector` and `beacon-tower-dashboard`, tagged with the commit SHA. It uses the built-in `GITHUB_TOKEN`, so there is no secret to store.
 6. **deploy-kind** (optional smoke test): creates a throwaway kind cluster in the runner, loads the images, runs `helm upgrade --install --wait` and curls `/health` through a port-forward.
 
 ## Why it is shaped like this
 - Publishing only after the tests, scan and chart check pass means nothing broken ends up in the registry.
-- I tag with the SHA rather than `latest`, so a deployment always points at one exact commit: `helm upgrade ... --set image.repository=ghcr.io/<owner>/nightwatch-collector --set image.tag=<sha>`.
+- I tag with the SHA rather than `latest`, so a deployment always points at one exact commit: `helm upgrade ... --set image.repository=ghcr.io/<owner>/beacon-tower-collector --set image.tag=<sha>`.
 - The kind job is the only place that proves the chart really starts. If it fails, the last step prints the pod descriptions.
 
 ## Things to know

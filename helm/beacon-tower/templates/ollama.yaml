@@ -3,17 +3,17 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-ollama
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-ollama
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
     app.kubernetes.io/component: ollama
 spec:
-  serviceName: {{ include "nightwatch.fullname" . }}-ollama
+  serviceName: {{ include "beacon-tower.fullname" . }}-ollama
   replicas: 1
   selector:
-    matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "ollama") | nindent 6 }}
+    matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "ollama") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "nightwatch.selector" (dict "root" . "component" "ollama") | nindent 8 }}
+      labels: {{- include "beacon-tower.selector" (dict "root" . "component" "ollama") | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -38,7 +38,7 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 30
           resources: {{- toYaml .Values.ollama.resources | nindent 12 }}
-          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          {{- include "beacon-tower.containerSecurity" . | nindent 10 }}
           volumeMounts:
             - {name: models, mountPath: /models}
             - {name: tmp, mountPath: /tmp}
@@ -61,10 +61,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-ollama
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-ollama
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
 spec:
-  selector: {{- include "nightwatch.selector" (dict "root" . "component" "ollama") | nindent 4 }}
+  selector: {{- include "beacon-tower.selector" (dict "root" . "component" "ollama") | nindent 4 }}
   ports: [{name: http, port: 11434, targetPort: http}]
 ---
 # One-off job that downloads the model into the same volume. It starts its own temporary
@@ -72,8 +72,8 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "nightwatch.fullname" . }}-ollama-pull-{{ .Release.Revision }}
-  labels: {{- include "nightwatch.labels" . | nindent 4 }}
+  name: {{ include "beacon-tower.fullname" . }}-ollama-pull-{{ .Release.Revision }}
+  labels: {{- include "beacon-tower.labels" . | nindent 4 }}
     app.kubernetes.io/component: ollama-pull
   annotations:
     helm.sh/hook: post-install,post-upgrade
@@ -83,7 +83,7 @@ spec:
   ttlSecondsAfterFinished: 3600
   template:
     metadata:
-      labels: {{- include "nightwatch.selector" (dict "root" . "component" "ollama-pull") | nindent 8 }}
+      labels: {{- include "beacon-tower.selector" (dict "root" . "component" "ollama-pull") | nindent 8 }}
     spec:
       restartPolicy: OnFailure
       automountServiceAccountToken: false
@@ -98,7 +98,7 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
               labelSelector:
-                matchLabels: {{- include "nightwatch.selector" (dict "root" . "component" "ollama") | nindent 18 }}
+                matchLabels: {{- include "beacon-tower.selector" (dict "root" . "component" "ollama") | nindent 18 }}
       containers:
         - name: pull
           image: {{ .Values.ollama.image }}
@@ -111,13 +111,13 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {cpu: "1", memory: 1Gi}
-          {{- include "nightwatch.containerSecurity" . | nindent 10 }}
+          {{- include "beacon-tower.containerSecurity" . | nindent 10 }}
           volumeMounts:
             - {name: models, mountPath: /models}
             - {name: tmp, mountPath: /tmp}
       volumes:
         - name: models
           persistentVolumeClaim:
-            claimName: models-{{ include "nightwatch.fullname" . }}-ollama-0
+            claimName: models-{{ include "beacon-tower.fullname" . }}-ollama-0
         - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
 {{- end }}

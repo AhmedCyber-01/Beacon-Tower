@@ -62,8 +62,8 @@ def indicator_pattern(kind: str, value: str) -> str | None:
 
 def _identity() -> stix2.Identity:
     return stix2.Identity(
-        id=stix_id("identity", "nightwatch-ai"),
-        name="NIGHTWATCH AI",
+        id=stix_id("identity", "beacon-tower"),
+        name="Beacon-Tower",
         identity_class="system",
         created=datetime(2026, 1, 1, tzinfo=UTC),
         modified=datetime(2026, 1, 1, tzinfo=UTC),
@@ -79,7 +79,7 @@ def _common(identity_id: str, created: datetime, modified: datetime, demo: bool)
     }
     if demo:
         props["labels"] = [DEMO_LABEL]
-        props["x_nightwatch_demo"] = True
+        props["x_beacon_tower_demo"] = True
     return props
 
 
@@ -91,7 +91,7 @@ def _enrichment_props(rows: list[Enrichment]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for row in rows:
         if row.status == "ok":
-            out[f"x_nightwatch_{row.provider}"] = row.data
+            out[f"x_beacon_tower_{row.provider}"] = row.data
     return out
 
 
@@ -128,7 +128,7 @@ def build_bundle(
     for obs in observables:
         common = _common(identity.id, obs.first_seen, obs.last_seen, obs.is_demo)
         extra = {
-            "x_nightwatch_source_count": obs.source_count,
+            "x_beacon_tower_source_count": obs.source_count,
             **_enrichment_props(enrichments.get(obs.id, [])),
         }
         if obs.confidence is not None:

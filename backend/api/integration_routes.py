@@ -42,7 +42,7 @@ def export_observables(
     )
     headers = {"X-Content-Type-Options": "nosniff"}
     if format == "csv":
-        headers["Content-Disposition"] = 'attachment; filename="nightwatch-indicators.csv"'
+        headers["Content-Disposition"] = 'attachment; filename="beacon-tower-indicators.csv"'
         return StreamingResponse(
             export.to_csv(rows, defanged=defang), media_type="text/csv", headers=headers
         )

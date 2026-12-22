@@ -1,1 +1,1 @@
-"""NIGHTWATCH AI package."""
+"""Beacon-Tower package."""

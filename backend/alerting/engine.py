@@ -27,7 +27,7 @@ from backend.security.http_client import SafeHttpClient
 from backend.security.sanitizer import clean_text, defang, redact
 from backend.security.url_guard import Resolver, system_resolver
 
-log = logging.getLogger("nightwatch.alerts")
+log = logging.getLogger("beacon-tower.alerts")
 DEFANGED_TYPES = {"url", "domain", "ipv4", "ipv6", "email"}
 RETRY_BASE = timedelta(minutes=5)
 THROTTLE_WAIT = timedelta(minutes=10)

@@ -157,7 +157,7 @@ def test_celery_worker_collects_and_retries(redis_url, tmp_path):
         from celery import Celery
 
         producer = Celery(broker=redis_url, backend=redis_url)
-        producer.send_task("nightwatch.collect_source", args=[source_id], queue="collect")
+        producer.send_task("beacon-tower.collect_source", args=[source_id], queue="collect")
         deadline = time.time() + 60
         statuses = []
         while time.time() < deadline:

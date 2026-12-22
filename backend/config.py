@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="NW_", env_file=".env", extra="ignore")
 
     # Storage
-    database_url: str = "sqlite:///./nightwatch.db"
+    database_url: str = "sqlite:///./beacon-tower.db"
     redis_url: str = "redis://localhost:6379/0"
 
     # API authentication. Empty keys mean "deny everything", never "allow all".
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     allowed_ports: str = "443"
     egress_proxy: str = ""
     ca_bundle: str = ""
-    user_agent: str = "NightWatchAI-Collector/1.0 (defensive threat intelligence)"
+    user_agent: str = "BeaconTower-Collector/1.0 (defensive threat intelligence)"
 
     # Hosts that each credential may be sent to
     otx_hosts: str = "otx.alienvault.com"

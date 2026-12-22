@@ -22,7 +22,7 @@ from backend.scheduler.locks import RedisCoordinator
 from backend.services.runner import RunOutcome, execute_collection
 from backend.utils import utcnow
 
-log = logging.getLogger("nightwatch.jobs")
+log = logging.getLogger("beacon-tower.jobs")
 
 
 @lru_cache
@@ -59,7 +59,7 @@ def enqueue_collection(source_id: int, source_type: str, trigger: str) -> str:
     return result.id
 
 
-@celery_app.task(bind=True, name="nightwatch.collect_source", max_retries=None)
+@celery_app.task(bind=True, name="beacon-tower.collect_source", max_retries=None)
 def collect_source(self, source_id: int, trigger: str = "schedule") -> dict:
     settings = get_settings()
     try:
@@ -114,7 +114,7 @@ def dispatch(factory: sessionmaker[Session], enqueue, now: datetime | None = Non
     return sent
 
 
-@celery_app.task(name="nightwatch.dispatch_due_sources")
+@celery_app.task(name="beacon-tower.dispatch_due_sources")
 def dispatch_due_sources() -> list[int]:
     return dispatch(get_session_factory(), enqueue_collection)
 
@@ -154,6 +154,6 @@ def run_maintenance(
     return {"stale_runs_closed": len(stale), "sources_rated": len(sources)}
 
 
-@celery_app.task(name="nightwatch.maintenance")
+@celery_app.task(name="beacon-tower.maintenance")
 def maintenance() -> dict:
     return run_maintenance(get_session_factory(), get_settings())

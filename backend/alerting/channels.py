@@ -55,7 +55,7 @@ def render_text(message: AlertMessage) -> str:
     demo = "[DEMO DATA] " if message.is_demo else ""
     score = f"{message.confidence}/100" if message.confidence is not None else "not scored yet"
     lines = [
-        f"{demo}NIGHTWATCH alert: watchlist '{chat_safe(message.watchlist, 80)}'",
+        f"{demo}Beacon-Tower alert: watchlist '{chat_safe(message.watchlist, 80)}'",
         f"Indicator: {message.obs_type} {chat_safe(message.value, 200)}",
         f"Matched on: {chat_safe(message.reason, 120)}",
         f"Confidence: {score} from {message.sources} source(s)",
@@ -183,8 +183,8 @@ class SplunkChannel:
 
     def event(self, message: AlertMessage) -> dict:
         body: dict = {
-            "sourcetype": "nightwatch:alert",
-            "source": "nightwatch-ai",
+            "sourcetype": "beacon-tower:alert",
+            "source": "beacon-tower",
             "event": {
                 "alert_id": message.alert_id,
                 "watchlist": message.watchlist,
@@ -229,7 +229,8 @@ class EmailChannel:
 
     def _send_blocking(self, message: AlertMessage) -> None:
         mail = EmailMessage()
-        subject = f"[NIGHTWATCH] {'DEMO DATA ' if message.is_demo else ''}{message.obs_type} match"
+        label = "DEMO DATA " if message.is_demo else ""
+        subject = f"[Beacon-Tower] {label}{message.obs_type} match"
         mail["Subject"] = chat_safe(subject, 120)
         mail["From"] = self._from
         mail["To"] = ", ".join(self._to)

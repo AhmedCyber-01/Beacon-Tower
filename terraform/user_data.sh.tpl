@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-exec > >(tee /var/log/nightwatch-bootstrap.log) 2>&1
+exec > >(tee /var/log/beacon-tower-bootstrap.log) 2>&1
 
 # Public IP from IMDSv2, so the API server certificate is valid for it.
 TOKEN=$(curl -sS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')

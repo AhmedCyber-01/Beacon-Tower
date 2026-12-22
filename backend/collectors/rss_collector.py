@@ -19,7 +19,7 @@ from backend.errors import (
 from backend.processors.normalizer import decode_text, parse_feed, parse_html_page, parse_plain_text
 from backend.security.http_client import FEED_TYPES, HTML_TYPES, TEXT_TYPES
 
-ROBOTS_AGENT = "NightWatchAI-Collector"
+ROBOTS_AGENT = "BeaconTower-Collector"
 
 
 class RssCollector(BaseCollector):

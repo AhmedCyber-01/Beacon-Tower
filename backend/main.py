@@ -56,12 +56,12 @@ def create_app(
                 seed_sources(session, settings)
                 session.commit()
         if not settings.admin_api_key.get_secret_value():
-            logging.getLogger("nightwatch").warning(
+            logging.getLogger("beacon-tower").warning(
                 "NW_ADMIN_API_KEY is not set; protected endpoints will reject everything"
             )
         yield
 
-    app = FastAPI(title="NIGHTWATCH AI - Collection Engine", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="Beacon-Tower - Collection Engine", version="1.0.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.session_factory = factory
     app.state.enqueue = enqueue or _default_enqueue

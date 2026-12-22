@@ -1,8 +1,8 @@
-name: nightwatch
+name: beacon-tower
 
 x-app: &app
   build: .
-  image: nightwatch-collector:1.0
+  image: beacon-tower-collector:1.0
   restart: unless-stopped
   read_only: true
   tmpfs: [/tmp]
@@ -10,7 +10,7 @@ x-app: &app
   security_opt: ["no-new-privileges:true"]
 
 x-storage: &storage
-  NW_DATABASE_URL: postgresql+psycopg://nightwatch:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/nightwatch
+  NW_DATABASE_URL: postgresql+psycopg://beacon_tower:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/beacon_tower
   NW_REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
 
 # Network policy and API keys. No source credentials in here.
@@ -68,13 +68,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: nightwatch
+      POSTGRES_USER: beacon_tower
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: nightwatch
+      POSTGRES_DB: beacon_tower
     volumes: [pgdata:/var/lib/postgresql/data]
     networks: [backend]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nightwatch -d nightwatch"]
+      test: ["CMD-SHELL", "pg_isready -U beacon_tower -d beacon_tower"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -113,7 +113,7 @@ services:
     build:
       context: .
       dockerfile: docker/dashboard/Dockerfile
-    image: nightwatch-dashboard:1.0
+    image: beacon-tower-dashboard:1.0
     restart: unless-stopped
     ports: ["127.0.0.1:${NW_DASHBOARD_PORT:-8090}:8080"]  # own port, localhost only
     read_only: true

@@ -64,11 +64,11 @@ class JsonFormatter(logging.Formatter):
 
 def configure_logging(level: int = logging.INFO) -> None:
     root = logging.getLogger()
-    if any(getattr(h, "_nightwatch", False) for h in root.handlers):
+    if any(getattr(h, "_beacon_tower", False) for h in root.handlers):
         return
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
-    handler._nightwatch = True  # type: ignore[attr-defined]
+    handler._beacon_tower = True  # type: ignore[attr-defined]
     root.handlers = [handler]
     root.setLevel(level)
 
@@ -89,19 +89,19 @@ class DatabaseCollector:
             with self.factory() as session:
                 yield from self._collect(session)
         except Exception:  # a broken database must not break the scrape
-            logging.getLogger("nightwatch.metrics").exception("metrics query failed")
-            up = GaugeMetricFamily("nightwatch_database_up", "1 if the database answered")
+            logging.getLogger("beacon-tower.metrics").exception("metrics query failed")
+            up = GaugeMetricFamily("beacon_tower_database_up", "1 if the database answered")
             up.add_metric([], 0)
             yield up
 
     @staticmethod
     def _collect(session: Session) -> Iterator[Metric]:
-        up = GaugeMetricFamily("nightwatch_database_up", "1 if the database answered")
+        up = GaugeMetricFamily("beacon_tower_database_up", "1 if the database answered")
         up.add_metric([], 1)
         yield up
 
         observables = GaugeMetricFamily(
-            "nightwatch_observables", "Stored indicators", labels=["type", "demo"]
+            "beacon_tower_observables", "Stored indicators", labels=["type", "demo"]
         )
         for kind, demo, count in session.execute(
             select(Observable.obs_type, Observable.is_demo, func.count()).group_by(
@@ -112,7 +112,7 @@ class DatabaseCollector:
         yield observables
 
         enrichments = GaugeMetricFamily(
-            "nightwatch_enrichments", "Stored enrichment results", labels=["provider", "status"]
+            "beacon_tower_enrichments", "Stored enrichment results", labels=["provider", "status"]
         )
         for provider, status, count in session.execute(
             select(Enrichment.provider, Enrichment.status, func.count()).group_by(
@@ -122,13 +122,13 @@ class DatabaseCollector:
             enrichments.add_metric([provider, status], count)
         yield enrichments
 
-        records = GaugeMetricFamily("nightwatch_records", "Intelligence records")
+        records = GaugeMetricFamily("beacon_tower_records", "Intelligence records")
         records.add_metric(
             [], session.scalar(select(func.count()).select_from(IntelligenceRecord)) or 0
         )
         yield records
         pending = GaugeMetricFamily(
-            "nightwatch_records_awaiting_extraction", "Records the extractor has not processed"
+            "beacon_tower_records_awaiting_extraction", "Records the extractor has not processed"
         )
         pending.add_metric(
             [],
@@ -141,7 +141,7 @@ class DatabaseCollector:
         )
         yield pending
 
-        health = GaugeMetricFamily("nightwatch_sources", "Sources by health", labels=["health"])
+        health = GaugeMetricFamily("beacon_tower_sources", "Sources by health", labels=["health"])
         for state, count in session.execute(
             select(Source.health, func.count())
             .where(Source.enabled.is_(True))
@@ -151,7 +151,7 @@ class DatabaseCollector:
         yield health
 
         runs = CounterMetricFamily(
-            "nightwatch_collection_runs",
+            "beacon_tower_collection_runs",
             "Collector runs by source and result",
             labels=["source", "status"],
         )
@@ -164,7 +164,7 @@ class DatabaseCollector:
         yield runs
 
         last_ok = GaugeMetricFamily(
-            "nightwatch_collector_last_success_timestamp_seconds",
+            "beacon_tower_collector_last_success_timestamp_seconds",
             "Unix time of each source's last successful run",
             labels=["source"],
         )
@@ -185,16 +185,16 @@ def install(app: FastAPI, factory: sessionmaker[Session]) -> CollectorRegistry:
     configure_logging()
     registry = CollectorRegistry()
     requests = Counter(
-        "nightwatch_http_requests_total",
+        "beacon_tower_http_requests_total",
         "HTTP requests",
         ["method", "route", "status"],
         registry=registry,
     )
     latency = Histogram(
-        "nightwatch_http_request_seconds", "HTTP latency", ["route"], registry=registry
+        "beacon_tower_http_request_seconds", "HTTP latency", ["route"], registry=registry
     )
     registry.register(DatabaseCollector(factory))
-    log = logging.getLogger("nightwatch.http")
+    log = logging.getLogger("beacon-tower.http")
 
     @app.middleware("http")
     async def correlate(
