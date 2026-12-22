@@ -25,7 +25,7 @@ main:focus{outline:0}
 #field{cursor:grab}#field:active{cursor:grabbing}
 #sea{cursor:crosshair;overflow:hidden;background:var(--night)}#sea.over{cursor:pointer}
 .picture{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none}
-.layer{position:absolute;pointer-events:none}.sky{inset:0;width:100%;height:100%}.beam{z-index:1}.beam.near{z-index:3}.island{z-index:2}.island~.layer{z-index:4}
+.layer{position:absolute;pointer-events:none}.sky{inset:0;width:100%;height:100%}.beam{z-index:1}.beam.near{z-index:3}.island{z-index:2}.island~.layer{z-index:4}.picture .fade{z-index:5;background:linear-gradient(90deg,var(--night),transparent)}
 .picture video{object-fit:fill;opacity:0;transition:opacity 900ms ease}.picture video.playing{opacity:1}
 .buoy{transform-origin:50% 90%;animation:bob 5.6s ease-in-out infinite alternate}.bob1{animation-duration:6.7s;animation-delay:-3s}.bob2{animation-duration:4.9s;animation-delay:-1.4s}
 .alarm-light{animation:alarm 900ms ease-in-out infinite alternate}
@@ -58,6 +58,7 @@ kbd{position:absolute;right:10px;top:9px;font:500 12px/20px "Spline Sans Mono",m
 
 /* ---- page ---- */
 #view{position:fixed;inset:0;z-index:4;pointer-events:none}
+.banner{position:fixed;z-index:8;right:var(--gut);bottom:12px;max-width:calc(100vw - 40px);background:#0c1115;border:1px solid #4d4022;border-radius:8px;padding:5px 11px;font-size:13px;line-height:1.4;color:var(--soft)}
 .pane{position:absolute;top:72px;bottom:0;left:0;width:min(47vw,680px);padding:clamp(14px,4vh,44px) 26px 40px var(--gut);overflow-y:auto;overscroll-behavior:contain;pointer-events:auto}
 .pane::-webkit-scrollbar{width:8px}.pane::-webkit-scrollbar-thumb{background:#2f393e;border-radius:8px}
 #view::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,10,13,.94),rgba(7,10,13,.84) 30%,transparent 52%),linear-gradient(rgba(7,10,13,.6),transparent 15%)}

@@ -72,7 +72,7 @@ export function createLighthouse(stage, tag, { describe, onHover, onPick, onFail
         b.pen = b.light.getContext("2d");
         (b.back ? back : front).push(body, b.light);
       });
-      picture.append(sky, water, beam, ...back, island, ...front);
+      picture.append(sky, water, beam, ...back, island, ...front, node("div", "layer fade", [0, 0, 0.2, 1]));
       // The picture under the video shows the same water, so nothing is missing if it can't play.
       water.addEventListener("playing", () => water.classList.add("playing"), { once: true });
       water.src = url("water.webm");
@@ -89,9 +89,10 @@ export function createLighthouse(stage, tag, { describe, onHover, onPick, onFail
     cw = stage.clientWidth || 1; ch = stage.clientHeight || 1;
     const a = cw / ch, narrow = innerWidth < 860;
     let w = 1, h = 1;
-    if (a < 1.6) w = a / 1.6; else { h = Math.max(1.6 / a, 0.7); w = (a * h) / 1.6; }
-    const s = Math.max(1, w); w /= s; h /= s;
-    home = [narrow ? Math.min(1 - w, 0.72 - w / 2) : 1 - w, (1 - h) * 0.7, w, h];
+    if (a < 1.6) w = a / 1.6; else { h = 0.97; w = (a * h) / 1.6; }
+    // On a wide window the whole tower stays in view and the picture sits on the right. The gap on
+    // the left is behind the text, and the picture fades into it.
+    home = [narrow ? Math.min(1 - w, 0.72 - w / 2) : 1 - w, 0, w, h];
     settled = false;
   }
   // The whole picture, or a slow push toward the chosen buoy.

@@ -175,14 +175,14 @@ def beam(n):
     water = g * (0.02 + 0.9 * np.maximum(hv[..., 2], 0) ** 14)
     tc = (C - L) / np.linalg.norm(C - L)
     face = max(d @ tc, 0) ** 70
-    wide = max(d @ tc, 0) ** 22
+    wide = max(d @ tc, 0) ** 12
     e = np.linalg.norm(np.cross(rd, tc), axis=-1)
     fl = face * (
-        0.0022 / (e * e + 0.0006)
-        + 0.05 * np.exp(-np.abs(rd[..., 2] + tc[2]) * 150) * np.exp(-e * 5)
-        + 0.012
+        0.0013 / (e * e + 0.0006)
+        + 0.02 * np.exp(-np.abs(rd[..., 2] + tc[2]) * 150) * np.exp(-e * 5)
+        + 0.002
     )
-    lum = air * (1 - 0.93 * wide) + water + fl
+    lum = air * (1 - 0.985 * wide) + water * (1 - 0.95 * wide) + fl
     return rgba(lum[..., None] * np.array((1, 0.75, 0.46)) * 0.62)
 
 
