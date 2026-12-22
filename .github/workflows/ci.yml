@@ -129,8 +129,14 @@ jobs:
           SOURCE="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
           docker build --label "$SOURCE" -t ghcr.io/$OWNER/beacon-tower-collector:${{ github.sha }} .
           docker build --label "$SOURCE" -f docker/dashboard/Dockerfile -t ghcr.io/$OWNER/beacon-tower-dashboard:${{ github.sha }} .
-          docker push ghcr.io/$OWNER/beacon-tower-collector:${{ github.sha }}
-          docker push ghcr.io/$OWNER/beacon-tower-dashboard:${{ github.sha }}
+          # ghcr.io can refuse the first push of a brand new package, so each push gets three tries.
+          for image in collector dashboard; do
+            for try in 1 2 3; do
+              docker push ghcr.io/$OWNER/beacon-tower-$image:${{ github.sha }} && break
+              [ "$try" = 3 ] && exit 1
+              sleep 10
+            done
+          done
 
   deploy-kind:
     # Optional smoke test: install the chart into a throwaway kind cluster inside the runner.
