@@ -113,6 +113,7 @@ def dashboard_summary(session: Session, now: datetime | None = None) -> dict:
                 "source_name": s.source_name,
                 "source_type": s.source_type,
                 "enabled": s.enabled,
+                "is_demo": s.is_demo,
                 "health": s.health,
                 "reliability_rating": s.reliability_rating,
                 "polling_interval": s.polling_interval,

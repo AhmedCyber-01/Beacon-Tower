@@ -19,6 +19,11 @@ def test_observables_need_no_key_and_flag_demo_rows(client):
     assert client.get("/dashboard-api/observables?type=bogus").status_code == 422
 
 
+def test_summary_flags_demo_sources(client):
+    sources = client.get("/dashboard-api/summary").json()["sources"]
+    assert {source["is_demo"] for source in sources} == {True, False}
+
+
 def test_observable_detail_bundles_score_links_and_attack(client, scored):
     body = client.get(f"/dashboard-api/observables/{ip_id(scored)}").json()
     assert body["score"]["score"] > 0
