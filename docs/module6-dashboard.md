@@ -55,12 +55,16 @@ It's live at https://beacon-tower-lac.vercel.app. The full project can't run the
 
 - `backend/public_site.py` runs my normal collectors, extraction and scoring on a throwaway SQLite file and saves the dashboard's answers as one JSON file. It uses four feeds that need no key: CISA KEV, CISA ICS advisories, CISA advisories and the SANS Internet Storm Center.
 - `deploy/vercel/build.sh` does that when the site is built, so the page opens straight away with real data. If every feed is down the build fails on purpose, and the last working site stays up.
+- `api/cve.py` looks up one CVE for its details page: the official CVE record, CISA's exploited list and EPSS. It works for any CVE number, even one that isn't in my list. The number is the only input, and it has to match an exact pattern.
 - `api/live.py` does the same on request, so the page can swap in newer data. Vercel keeps the answer for an hour, so the feeds aren't hit once per visitor.
 - I count visits with Vercel Web Analytics. The build adds its script to the public page only, so the dashboard I run in Docker has no visitor tracking.
+
+Each CVE page starts with one line on how urgent it is. My rule is simple: on CISA's exploited list means fix it first. An EPSS chance of 10% or more, or a critical severity, means fix it soon. Everything else can wait for the normal updates. If one source doesn't answer, the page says I couldn't check it.
 
 What it leaves out:
 
 - **My keys.** Nothing on the public site has one. OTX and URLhaus only run on my own machine.
-- **Links and domains.** Most links in advisories go to vendor help pages, and I don't want to call those malicious in public. That means it's mostly CVEs.
+- **Everything except CVEs.** It used to show IP addresses and file hashes too, but there were only 16 of them next to 264 CVEs. The full project still tracks them, along with links, domains and actors.
+- **Links to other references.** A CVE page only links to the maker's advisory and the official pages, because other references can lead to working exploits.
 - **Older reports.** It only pulls indicators from the 250 newest reports, to keep it quick.
 - **History.** It starts from scratch each time, so it can't show how something changed. A feed that fails shows as failing.

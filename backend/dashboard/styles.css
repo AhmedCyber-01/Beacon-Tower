@@ -83,6 +83,7 @@ ul,ol{list-style:none;padding:0}
 .row .n{font-weight:750;font-stretch:110%;font-size:21px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--soft)}
 .row .n.hi{color:var(--red-text)}
 .row .t{color:var(--soft);font-size:13px;text-align:right;white-space:nowrap}
+.row small{grid-column:2/-1;color:var(--soft);font-size:13px;line-height:1.35}
 .row .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row.on{background:#20292e}
 @media(hover:hover){.row:hover{background:#20292e}#nav a:hover{color:var(--ink)}.link:hover,.back:hover{text-decoration-color:var(--red)}}
@@ -100,11 +101,22 @@ ul,ol{list-style:none;padding:0}
 .sum{display:flex;gap:2px;height:16px;margin:26px 0 12px;background:var(--slate);border-radius:3px;overflow:hidden}
 .sum i{display:block;height:100%;transform-origin:left;animation:grow 700ms var(--move) both 300ms}
 @keyframes grow{from{transform:scaleX(0)}}
-@media(min-width:860px){[data-page=scoring] .pane,[data-page=indicators] .pane:has(.parts){background:linear-gradient(90deg,rgb(12 16 19/.9) 88%,transparent)}}
+@media(min-width:860px){[data-page=scoring] .pane,[data-page=indicators] .pane:has(h1.value){background:linear-gradient(90deg,rgb(12 16 19/.9) 88%,transparent)}}
 .parts li{display:grid;grid-template-columns:12px 1fr auto;gap:2px 12px;padding:9px 0;align-items:baseline}
 .parts li>i{width:12px;height:12px;border-radius:2px;align-self:center}
 .parts li>b{font-variant-numeric:tabular-nums}
 .parts li small{grid-column:2/-1;color:var(--soft);font-size:13px}
+.lead.name{color:var(--ink);font-size:19px}
+.urgent{display:grid;gap:3px;margin-top:22px;padding:14px 16px;border-radius:8px;background:#20292e}
+.urgent[data-level=now]{background:#5a1620}.urgent[data-level=soon]{background:#4d3a12}
+.urgent b{font-size:18px}.urgent span{color:#e9dedf;font-size:14.5px}
+.numbers{display:flex;flex-wrap:wrap;gap:14px 34px;margin:22px 0 0}
+.numbers dt{color:var(--soft);font-size:13px}
+.numbers dd{margin:3px 0 0;font-weight:750;font-size:27px;line-height:32px;letter-spacing:-.02em}
+.numbers small{font-weight:400;font-size:13px;letter-spacing:0;color:var(--soft)}
+.fixes{font-size:14.5px}.fixes td{padding-block:8px}.fixes td:last-child{font-weight:650}
+.steps{list-style:decimal;margin:12px 0 0;padding-left:22px;max-width:58ch}.steps li{padding:4px 0}
+.links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
 .facts{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:6px 22px}
 .facts dt{color:var(--soft)}
 .says li{padding:14px 0;border-top:1px solid var(--line)}

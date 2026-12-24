@@ -41,6 +41,11 @@
       "maxDuration": 120,
       "memory": 1024,
       "excludeFiles": "{public,.vercel-venv,helm,terraform,monitoring,tools,docs,deploy,docker,backend/tests,backend/dashboard/lighthouse}/**"
+    },
+    "api/cve.py": {
+      "maxDuration": 30,
+      "memory": 1024,
+      "excludeFiles": "{public,.vercel-venv,helm,terraform,monitoring,tools,docs,deploy,docker,backend/tests,backend/dashboard/lighthouse}/**"
     }
   }
 }

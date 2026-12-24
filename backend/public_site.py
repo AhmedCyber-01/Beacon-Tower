@@ -8,6 +8,7 @@ the dashboard API would answer. It never opens my real database and never uses a
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -15,16 +16,19 @@ import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select, update
 
+from backend import cve_details
 from backend.config import Settings
 from backend.database.db import init_db, make_engine, make_session_factory
-from backend.database.models import Entity, IntelligenceRecord, Observable
+from backend.database.models import Enrichment, Entity, IntelligenceRecord, Observable
 from backend.enrichment.runner import enrich_pending
+from backend.errors import CollectionFault
 from backend.main import create_app
 from backend.processors.ioc_filters import load_lists
 from backend.processors.observables import extract_pending
@@ -40,9 +44,8 @@ SOURCES = (
     "CISA Cybersecurity Advisories (RSS)",
     "SANS Internet Storm Center (RSS)",
 )
-# These are articles and advisories, so most links in them are references, not threats. I would
-# rather leave links out than call somebody's website malicious in public.
-TYPES = frozenset({"cve", "ipv4", "ipv6", "md5", "sha1", "sha256"})
+# The public site is only about CVEs. My full project also tracks IPs, hashes, links and domains.
+TYPES = frozenset({"cve"})
 NEWEST_RECORDS = 250
 MAX_OBSERVABLES = 300
 
@@ -127,18 +130,56 @@ def build(transport: Any = None, resolver: Any = None, ca_bundle: str = "") -> d
                     types=TYPES,
                 )
                 session.commit()
-            # External lookups stay off. This only marks CVEs that are in CISA's exploited list.
+            # This only marks CVEs that are in CISA's exploited list. EPSS comes right after.
             lookup = settings.model_copy(update={"enrich_batch_size": NEWEST_RECORDS * 4})
             enrich_pending(factory, lookup, MemoryCoordinator())
+            with factory() as session:
+                _add_epss(session, settings, transport, resolver)
+                session.commit()
             with factory() as session:
                 score_pending(session, settings, utcnow())
                 session.commit()
             data = _answers(TestClient(create_app(settings, engine, seed=False)))
+            with factory() as session:
+                _add_names(session, data["observables"]["items"])
         finally:
             engine.dispose()
     if not data["observables"]["items"]:
         raise NoDataError("no feed answered with anything I could use")
     return data
+
+
+def _add_epss(session: Any, settings: Settings, transport: Any, resolver: Any) -> None:
+    """One request per 100 CVEs. Without an answer the scores just miss their EPSS points."""
+    cves = {o.value: o.id for o in session.scalars(select(Observable))}
+    client = cve_details.make_client(settings, transport, resolver)
+    try:
+        scores = asyncio.run(cve_details.epss_scores(client, list(cves)))
+    except CollectionFault as exc:
+        logging.getLogger("beacon-tower").warning("no EPSS scores this time: %s", exc.error_type)
+        return
+    now = utcnow()
+    for cve, data in scores.items():
+        session.add(
+            Enrichment(
+                observable_id=cves[cve],
+                provider="epss",
+                status="ok",
+                data=data,
+                fetched_at=now,
+                expires_at=now + timedelta(days=1),
+            )
+        )
+
+
+def _add_names(session: Any, items: list[dict[str, Any]]) -> None:
+    """A CVE number says little on its own, so the list also shows what CISA calls it."""
+    titles = session.scalars(
+        select(IntelligenceRecord.title).where(IntelligenceRecord.title.like("CVE-%: %"))
+    )
+    names = dict(title.split(": ", 1) for title in titles)
+    for item in items:
+        item["name"] = names.get(item["value"], "")
 
 
 def _skip_old_records(session: Any) -> None:

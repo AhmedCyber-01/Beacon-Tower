@@ -9,6 +9,8 @@ const PAGE = 100;
 const MAX_SLABS = 400;
 const HIGH = 75;
 const FIRST_DAYS = 14; // "look at first" means CISA listed it as exploited this recently
+const THING = PUBLIC ? "CVE" : "indicator"; // the public site only has CVEs
+const CVE_ID = /^CVE-\d{4}-\d{4,9}$/;
 const $ = id => document.getElementById(id);
 const view = $("view");
 const store = { items: [], total: 0, summary: null, records: [], entities: [], graph: { nodes: [], edges: [] }, key: "" };
@@ -73,12 +75,13 @@ const lookFirst = () => store.items
 function row(o) {
   const hover = on => () => field?.setHover(on ? o.id : null);
   return el("li", {}, el("button", {
-    class: "row", type: "button", "data-id": o.id, onclick: () => go(`indicators/${o.id}`),
+    class: "row", type: "button", "data-id": o.id, onclick: () => go(`indicators/${PUBLIC ? o.value : o.id}`),
     onpointerenter: hover(true), onpointerleave: hover(false), onfocus: hover(true), onblur: hover(false),
   },
     el("span", { class: `n${(o.confidence ?? 0) >= HIGH ? " hi" : ""}`, text: o.confidence ?? "–" }),
     el("span", { class: "mono cut", text: o.defanged_value, title: o.defanged_value }),
-    el("span", { class: "t" }, `${o.type}  `, demo(o.is_demo)),
+    el("span", { class: "t" }, PUBLIC ? "" : `${o.type}  `, demo(o.is_demo)),
+    o.name ? el("small", { text: o.name }) : null,
   ));
 }
 
@@ -87,6 +90,7 @@ async function load() {
   const [summary, records, first, entities, graph] = await Promise.all([
     api("/summary"), api("/records?limit=8"), api(`/observables?limit=${PAGE}&sort=confidence`), api("/entities"), api("/graph"),
   ]);
+  if (PUBLIC) graph.nodes = graph.edges = []; // no actor or link pages there
   const items = first.items;
   const wanted = Math.min(first.total, MAX_SLABS);
   const rest = [];
@@ -106,11 +110,11 @@ function watch() {
   const t = store.summary.totals;
   const first = lookFirst();
   if (!store.total) {
-    show(pane(el("h1", { text: "Nothing on watch yet" }), el("p", { class: "lead", text: "Each buoy is one source. Indicators show up here once the collectors bring in their first reports." })));
+    show(pane(el("h1", { text: "Nothing on watch yet" }), el("p", { class: "lead", text: "Each buoy is one source. They show up here once the collectors bring in their first reports." })));
     return;
   }
   show(pane(
-    el("h1", { text: `${plural(store.total, "indicator")} on watch. ${first.length ? `${num(first.length)} to look at first.` : "Nothing newly exploited."}` }),
+    el("h1", { text: `${plural(store.total, THING)} on watch. ${first.length ? `${num(first.length)} to look at first.` : "Nothing newly exploited."}` }),
     el("p", { class: "lead" }, `Each buoy is one source: ${num(t.active_sources)} switched on, ${num(t.failed_sources) === "0" ? "none" : num(t.failed_sources)} failing. Move over the water to steer the lamp. `, el("a", { class: "link", href: "#/collectors", text: "See every source" })),
     first.length
       ? el("section", {}, el("h2", { text: "Look at first" }),
@@ -123,6 +127,7 @@ function watch() {
   ));
 }
 
+const askedCve = () => { const q = filter.q.toUpperCase(); return CVE_ID.test(q) ? q : null; };
 async function indicators(mine) {
   const params = new URLSearchParams({ limit: String(PAGE), sort: "confidence" });
   // People paste defanged values, so undo that before asking the API.
@@ -130,7 +135,7 @@ async function indicators(mine) {
   if (filter.type) params.set("type", filter.type);
   const first = lookFirst();
   if (!first.length) filter.first = false;
-  const chosen = filter.first ? first.filter(o => o.value.toLowerCase().includes((params.get("q") || "").toLowerCase())) : null;
+  const chosen = filter.first ? first.filter(o => `${o.value} ${o.name || ""}`.toLowerCase().includes((params.get("q") || "").toLowerCase())) : null;
   const page = chosen ? { items: chosen, total: chosen.length } : filter.q || filter.type ? await api(`/observables?${params}`) : { items: store.items.slice(0, PAGE), total: store.total };
   if (mine !== token) return;
   const counts = new Map();
@@ -141,11 +146,14 @@ async function indicators(mine) {
   }, label, n ? el("i", { text: n }) : null);
   field?.setMatch(filter.q || filter.type || filter.first ? new Set(page.items.map(o => o.id)) : null);
   const partial = store.total > store.items.length;
+  const wanted = PUBLIC && askedCve();
   show(pane(
-    el("h1", { text: filter.q ? `${plural(page.total, filter.type ? `${filter.type} match` : "match", filter.type ? `${filter.type} matches` : "matches")} for “${filter.q}”` : filter.first ? `${num(page.total)} to look at first` : filter.type ? plural(page.total, `${filter.type} indicator`) : plural(page.total, "indicator") }),
-    el("p", { class: "lead", text: filter.first ? `Attackers already use these, and CISA listed them in the last ${FIRST_DAYS} days. Newest first.` : `Taller slabs have higher confidence, and a red top means ${HIGH} or more. Choosing a type lowers the rest.` }),
-    el("div", { class: "picks", role: "group", "aria-label": "Filter by type" }, pick("", "All"), first.length ? pick("", "Look at first", first.length, true) : null, ...[...counts].sort((a, b) => b[1] - a[1]).map(([t, n]) => pick(t, t, partial ? 0 : n))),
-    page.items.length ? el("ol", { class: "list" }, ...page.items.map(row)) : el("p", { class: "empty", text: "No indicator matches that. Try part of the value, such as a domain ending." }),
+    el("h1", { text: filter.q ? `${plural(page.total, filter.type ? `${filter.type} match` : "match", filter.type ? `${filter.type} matches` : "matches")} for “${filter.q}”` : filter.first ? `${num(page.total)} to look at first` : filter.type ? plural(page.total, `${filter.type} indicator`) : plural(page.total, THING) }),
+    el("p", { class: "lead", text: filter.first ? `Attackers already use these, and CISA listed them in the last ${FIRST_DAYS} days. Newest first.` : `Taller slabs have higher confidence, and a red top means ${HIGH} or more. ${PUBLIC ? "" : "Choosing a type lowers the rest."}` }),
+    el("div", { class: "picks", role: "group", "aria-label": "Filter the list" }, pick("", "All"), first.length ? pick("", "Look at first", first.length, true) : null, ...(PUBLIC ? [] : [...counts]).sort((a, b) => b[1] - a[1]).map(([t, n]) => pick(t, t, partial ? 0 : n))),
+    page.items.length ? el("ol", { class: "list" }, ...page.items.map(row))
+      : wanted ? el("p", { class: "empty" }, "It isn't in this list, but I can still ask the official sources. ", el("a", { class: "link", href: `#/indicators/${wanted}`, text: `Look up ${wanted}` }))
+      : el("p", { class: "empty", text: PUBLIC ? "Nothing here matches that. A full number, like CVE-2021-44228, works for any CVE." : "No indicator matches that. Try part of the value, such as a domain ending." }),
     page.total > page.items.length ? el("p", { class: "hint", text: `Showing the first ${num(page.items.length)} of ${num(page.total)}. Search to narrow it down.` }) : null,
     partial ? el("p", { class: "hint", text: `The scene shows the ${num(store.items.length)} highest scores.` }) : null,
   ));
@@ -194,6 +202,66 @@ async function indicator(id, mine) {
   ));
 }
 
+// ---------- one CVE, on the public site ----------
+const day = iso => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const percent = p => `${p >= 0.995 ? "99+" : p < 0.01 ? "under 1" : Math.round(p * 100)}%`;
+// Should it be fixed now? CISA's list decides first, then the chance of an attack, then severity.
+function urgency(d) {
+  const chance = d.epss?.epss;
+  if (d.withdrawn) return ["", "Withdrawn", "This CVE number was taken back, so there is nothing to fix."];
+  if (d.kev?.listed) return ["now", "Fix this first", `Attackers already use it.${d.kev.due ? ` CISA's deadline for US government agencies ${new Date(d.kev.due) < Date.now() ? "was" : "is"} ${day(d.kev.due)}.` : ""}`];
+  const known = d.kev ? "It isn't on CISA's list of exploited CVEs" : "I couldn't check CISA's list of exploited CVEs";
+  if (chance >= 0.1) return ["soon", "Fix this soon", `${known}, but the chance of an attack in the next 30 days is ${percent(chance)}.`];
+  if (d.severity?.score >= 9) return ["soon", "Fix this soon", `${known}, but its severity is critical.`];
+  if (!d.kev || !d.severity || chance === undefined) return ["", "Not enough facts yet", `${known}, and ${d.severity ? "there is no attack chance for it yet" : "it has no severity score yet"}.`];
+  return ["", "Fix it with the normal updates", `${known}, and the chance of an attack in the next 30 days is ${percent(chance)}.`];
+}
+function advice(d) {
+  const steps = [d.affected.some(a => a.fixed) ? "Update to the fixed version in the table." : "Open the official pages below and install the update the maker recommends."];
+  if (d.kev?.listed) steps.push(`Look for signs of a break-in, because attackers already use it.${d.kev.check_for_break_in ? " CISA asks US agencies to do this check too." : ""}`);
+  if (d.kev?.stop_using) steps.push("If no fix is possible, CISA says to stop using the product.");
+  return steps;
+}
+async function cvePage(cve, mine) {
+  const listed = store.items.find(o => o.value === cve);
+  const back = () => el("div", {}, el("a", { class: "back", href: "#/indicators", text: "All CVEs" }), el("h1", { class: "value", text: cve }));
+  if (view.querySelector("h1.value")?.textContent !== cve) show(pane(back(), el("p", { class: "lead", role: "status", text: "Asking the official sources…" })));
+  const [d, o] = await Promise.all([
+    import("./site-data.js").then(m => m.cveDetails(cve)).catch(error => { if (error.status === 404 && !listed) throw error; return null; }),
+    listed ? api(`/observables/${listed.id}`) : null,
+  ]);
+  if (mine !== token) return;
+  if (!d) {
+    show(pane(back(), el("p", { class: "lead", text: `The official sources aren't answering right now, so I can't show the details.${o ? " This is what I already have." : " Please try again in a minute."}` }), o ? working(o) : null));
+    return;
+  }
+  const fact = (name, value, note) => el("div", {}, el("dt", { text: name }), el("dd", {}, value, note ? el("small", { text: ` ${note}` }) : null));
+  const [level, title, why] = urgency(d);
+  const dates = [[d.published, "The CVE was published"], [d.kev?.added, "CISA confirmed that attackers use it"], [d.kev?.due, "CISA's deadline for US government agencies"]].filter(([when]) => when).sort((a, b) => a[0].localeCompare(b[0]));
+  const said = o ? [...new Map(o.sightings.filter(s => !s.source_name.includes("KEV")).map(s => [s.source_name, s])).values()] : [];
+  show(pane(
+    back(),
+    d.name ? el("p", { class: "lead name", text: d.name }) : null,
+    el("div", { class: "urgent", "data-level": level }, el("b", { text: title }), el("span", { text: why })),
+    el("dl", { class: "numbers" },
+      fact("Severity (CVSS)", d.severity ? d.severity.score.toFixed(1) : "–", d.severity ? d.severity.label : "not scored yet"),
+      fact("Chance of attack (EPSS)", d.epss?.epss === undefined ? "–" : percent(d.epss.epss), d.epss ? (d.epss.epss === undefined ? "no estimate yet" : "in the next 30 days") : "couldn't check"),
+      o?.score ? fact("My score", o.score.score, "out of 100") : null,
+      d.kev?.listed ? fact("Used by ransomware", d.kev.ransomware ? "Yes" : "Not known") : null),
+    el("section", {}, el("h2", { text: "What is wrong" }), el("p", { class: "lead", text: d.description || "The record has no description yet." })),
+    d.withdrawn ? null : el("section", {}, el("h2", { text: "Which versions are affected" }),
+      d.affected.length ? el("table", { class: "fixes" }, el("thead", {}, el("tr", {}, ...["Product", "Affected", "Fixed in"].map(t => el("th", { text: t })))),
+        el("tbody", {}, ...d.affected.map(a => el("tr", {}, el("td", { text: a.product }), el("td", { text: a.versions }), el("td", { text: a.fixed || "See the advisory" })))))
+        : el("p", { class: "empty", text: "The official record doesn't list clear versions. The pages below may." }),
+      d.affected_more ? el("p", { class: "hint", text: `${num(d.affected_more)} more in the official record.` }) : null),
+    d.withdrawn ? null : el("section", {}, el("h2", { text: "What to do" }), el("ol", { class: "steps" }, ...advice(d).map(text => el("li", { text })))),
+    dates.length ? el("section", {}, el("h2", { text: "Timeline" }), el("ul", { class: "says" }, ...dates.map(([when, what]) => el("li", {}, el("p", { text: day(when) }), el("small", { text: what }))))) : null,
+    said.length ? el("section", {}, el("h2", { text: "Also mentioned by" }), el("ul", { class: "says" }, ...said.slice(0, 4).map(s => el("li", {}, el("p", { text: s.snippet }), el("small", {}, `${s.source_name}, `, time(s.seen_at)))))) : null,
+    o ? el("section", {}, el("h2", { text: "How it got its score" }), working(o), el("p", { class: "hint" }, el("a", { class: "link", href: "#/scoring", text: "How scoring works" }))) : null,
+    el("section", {}, el("h2", { text: "Official pages" }), el("ul", { class: "links" }, ...d.links.map(l => el("li", {}, el("a", { class: "link", href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.name }))))),
+  ));
+}
+
 // The numbers here are the defaults in backend/scoring/engine.py. A test keeps the two the same.
 const RULES = [
   ["reliability", 35, "How much I trust the source. Each one has a letter from A (completely reliable) to E (unreliable). An A earns almost all of these points."],
@@ -214,9 +282,9 @@ async function scoring(mine) {
     el("section", {}, el("h2", { text: "Extra points for CVEs" }), el("ul", { class: "parts" },
       part("cve_boost", PART_NAMES.cve_boost, "up to 25", "15 points if CISA says attackers already use it, and up to 10 for the chance that they soon will (EPSS). These fade with time too. A score never goes above 100."))),
     el("section", {}, el("h2", { text: "When something is missing" }),
-      el("p", { class: "lead", text: `If a part has no data, the other parts share its points, so a threat isn't marked down for something I couldn't check.${PUBLIC ? ` Outside lookups are off on this public site, so the first three parts are worth up to ${share[0]}, ${share[1]} and ${share[2]} here.` : ""}` })),
+      el("p", { class: "lead", text: `If a part has no data, the other parts share its points, so a threat isn't marked down for something I couldn't check.${PUBLIC ? ` Those outside lookups don't cover CVEs, so on this site the first three parts are worth up to ${share[0]}, ${share[1]} and ${share[2]} here.` : ""}` })),
     o ? el("section", {}, el("h2", { text: "A real example" }),
-      el("p", { class: "lead" }, el("a", { class: "link mono", href: `#/indicators/${o.id}`, text: o.defanged_value }), ` scored ${o.score?.score ?? "–"}. `, demo(o.is_demo)), working(o)) : null,
+      el("p", { class: "lead" }, el("a", { class: "link mono", href: `#/indicators/${PUBLIC ? o.value : o.id}`, text: o.defanged_value }), ` scored ${o.score?.score ?? "–"}. `, demo(o.is_demo)), working(o)) : null,
     el("section", {}, el("h2", { text: "What a score can't tell" }),
       el("p", { class: "lead", text: "A high score doesn't mean every company is affected. I also chose these points myself, and I haven't tested them against real analysts' decisions yet." })),
   ));
@@ -336,7 +404,7 @@ function sourcesPage() {
 }
 
 // ---------- routing ----------
-const PAGES = ["overview", "indicators", "actors", "graph", "collectors", "scoring"];
+const PAGES = ["overview", "indicators", "collectors", "scoring", ...(PUBLIC ? [] : ["actors", "graph"])];
 function route() {
   const [name, arg] = (location.hash.replace(/^#\/?/, "") || "overview").split("/");
   return { name: PAGES.includes(name) ? name : "overview", arg };
@@ -347,7 +415,7 @@ async function render() {
   const mine = ++token;
   const { name, arg } = route();
   for (const a of document.querySelectorAll("#nav a")) a.dataset.view === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  const open = name === "indicators" && arg ? Number(arg) : name === "scoring" ? exampleOf()?.id ?? null : null;
+  const open = name === "indicators" && arg ? (PUBLIC ? store.items.find(o => o.value === arg)?.id ?? null : Number(arg)) : name === "scoring" ? exampleOf()?.id ?? null : null;
   const onSea = name === "overview" || name === "collectors";
   document.body.dataset.scene = onSea ? "sea" : "field";
   document.body.dataset.page = name;
@@ -360,7 +428,7 @@ async function render() {
   if (name !== "actors" || !arg) field?.setEntity(null);
   try {
     if (name === "overview") watch();
-    else if (name === "indicators") await (arg ? indicator(arg, mine) : indicators(mine));
+    else if (name === "indicators") await (arg ? (PUBLIC ? cvePage : indicator)(arg, mine) : indicators(mine));
     else if (name === "actors") await (arg ? actor(arg, mine) : actors());
     else if (name === "graph") linksPage();
     else if (name === "scoring") await scoring(mine);
@@ -390,10 +458,11 @@ async function refresh() {
 $("find").addEventListener("submit", e => { e.preventDefault(); search(true); });
 let typing = 0;
 $("q").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => search(false), 220); });
-function search() {
+function search(now) {
   clearTimeout(typing);
   filter.q = $("q").value.trim();
-  if (route().name === "indicators" && !route().arg) render();
+  if (now && PUBLIC && askedCve()) go(`indicators/${askedCve()}`);
+  else if (route().name === "indicators" && !route().arg) render();
   else if (filter.q) go("indicators");
 }
 addEventListener("keydown", e => {
@@ -418,7 +487,7 @@ function markRow(id) {
 async function start() {
   await Promise.race([document.fonts.load("600 76px Archivo"), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
   try {
-    field = createScene($("field"), $("labels"), { onPick: id => go(`indicators/${id}`), onHover: markRow });
+    field = createScene($("field"), $("labels"), { onPick: id => go(`indicators/${PUBLIC ? store.items.find(o => o.id === id)?.value : id}`), onHover: markRow });
   } catch {
     document.documentElement.classList.add("nofield"); // no WebGL: every page still works as text
   }

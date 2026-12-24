@@ -4,7 +4,7 @@ let saved = null;
 
 async function load(url) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`the server answered ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(`the server answered ${r.status}`), { status: r.status });
   return r.json();
 }
 
@@ -14,6 +14,17 @@ export async function newer() {
   if (old && now.summary.generated_at <= old.summary.generated_at) return false;
   saved = Promise.resolve(now);
   return true;
+}
+
+// Everything about one CVE, listed here or not. Kept, so going back to it is instant.
+const looked = new Map();
+export function cveDetails(cve) {
+  if (!looked.has(cve)) {
+    const ask = load(`/api/cve?id=${cve}`);
+    looked.set(cve, ask);
+    ask.catch(() => looked.delete(cve));
+  }
+  return looked.get(cve);
 }
 
 export async function siteApi(path) {
@@ -32,7 +43,7 @@ export async function siteApi(path) {
   if (name === "observables") {
     const q = (ask.get("q") || "").toLowerCase(), type = ask.get("type");
     const from = Number(ask.get("offset") || 0), limit = Number(ask.get("limit") || 25);
-    const items = data.observables.items.filter(o => (!type || o.type === type) && (!q || o.value.toLowerCase().includes(q)));
+    const items = data.observables.items.filter(o => (!type || o.type === type) && (!q || `${o.value} ${o.name || ""}`.toLowerCase().includes(q)));
     return { ...data.observables, items: items.slice(from, from + limit), total: items.length };
   }
   if (!Object.hasOwn(data, name)) throw missing();

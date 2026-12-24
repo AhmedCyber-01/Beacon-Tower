@@ -319,7 +319,7 @@ export function createScene(canvas, labels, { onPick, onHover }) {
       dummy.scale.set(1, Math.max(0.001, s.h), 1);
       dummy.updateMatrix();
       slabMesh.setMatrixAt(s.i, dummy.matrix);
-      dummy.position.y = s.h + s.lift + 0.02;
+      dummy.position.y = s.h * 1.008 + s.lift + 0.02; // the bevel makes a slab 0.8% taller
       const cap = goal === 0.001 || s.wait > 0 ? 0.001 : 1; // no cap until its slab is up
       dummy.scale.set(cap, cap, cap);
       dummy.updateMatrix();
