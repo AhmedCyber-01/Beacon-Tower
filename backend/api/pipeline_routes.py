@@ -64,6 +64,23 @@ def _summary(obs: Observable, sources: list[str]) -> dict:
     }
 
 
+def _exploited_since(session: Session, ids: list[int]) -> dict[int, datetime]:
+    """When CISA listed each CVE as exploited. Demo data never counts."""
+    if not ids:
+        return {}
+    rows = session.execute(
+        select(ObservableSighting.observable_id, func.min(ObservableSighting.seen_at))
+        .join(Source, Source.id == ObservableSighting.source_id)
+        .where(
+            ObservableSighting.observable_id.in_(ids),
+            Source.source_type == "cisa_kev",
+            Source.is_demo.is_(False),
+        )
+        .group_by(ObservableSighting.observable_id)
+    )
+    return {row[0]: row[1] for row in rows}
+
+
 @router.get("/observables", response_model=out.ObservablePage)
 def list_observables(
     type: str | None = Query(None, pattern=TYPE_PATTERN),
@@ -100,7 +117,10 @@ def list_observables(
         )
     )
     sources = _sources_for(session, [o.id for o in rows])
-    items = [_summary(o, sources.get(o.id, [])) for o in rows]
+    listed = _exploited_since(session, [o.id for o in rows])
+    items = [
+        {**_summary(o, sources.get(o.id, [])), "exploited_since": listed.get(o.id)} for o in rows
+    ]
     return {"total": total, "limit": limit, "offset": offset, "items": items}
 
 
@@ -136,6 +156,7 @@ def get_observable(observable_id: int, session: Session = Depends(get_session)) 
         for s, name in rows
     ]
     data = _summary(obs, sorted({s["source_name"] for s in sightings}))
+    data["exploited_since"] = _exploited_since(session, [obs.id]).get(obs.id)
     data["sightings"] = sightings
     data["enrichments"] = list(obs.enrichments)
     return data

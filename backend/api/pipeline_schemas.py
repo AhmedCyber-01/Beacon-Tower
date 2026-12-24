@@ -51,6 +51,7 @@ class ObservableOut(BaseModel):
     label: str | None = None
     confidence: int | None = None  # 0-100, see /observables/{id}/score for the working
     scored_at: datetime | None = None
+    exploited_since: datetime | None = None  # the day CISA put this CVE on its KEV list
 
 
 class ObservableDetail(ObservableOut):

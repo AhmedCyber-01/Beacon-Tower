@@ -88,3 +88,11 @@ def test_function_packages_match_the_main_list():
         return {x for x in Path(path).read_text().splitlines() if "==" in x and x[0] != "#"}
 
     assert pins("api/requirements.txt") <= pins("requirements.txt")
+
+
+def test_exploited_cves_carry_the_day_cisa_listed_them():
+    data = build()
+    for item in data["observables"]["items"]:
+        detail = data["observable"][str(item["id"])]
+        kev_days = [s["seen_at"] for s in detail["sightings"] if "KEV" in s["source_name"]]
+        assert item["exploited_since"] == detail["exploited_since"] == min(kev_days)
