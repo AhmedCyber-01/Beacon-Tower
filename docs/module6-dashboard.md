@@ -6,15 +6,18 @@ A read-only 3D page built around a lighthouse, because the project is called Bea
 There are two scenes:
 
 - **The lighthouse at sea** is behind Watch and Sources. Each buoy in the water is one source: lit means it is on, dark means off, pulsing red means failing. The lamp sweeps on its own and follows the pointer over the water. Picking a buoy or a table row moves the view toward it.
-- **The slab field** is behind Indicators, Actors and Links. Every indicator is a slab around the same lighthouse, modelled so the camera can go round it. The taller the slab, the higher its confidence score, and a red top means 75 or more.
+- **The slab field** is behind Indicators, Actors, Links and Scoring. Every indicator is a slab around the same lighthouse, modelled so the camera can go round it. The taller the slab, the higher its confidence score, and a red top means 75 or more.
 
-The five pages:
+The six pages:
 
-- **Watch:** how many indicators there are, the strongest five, and the latest reports.
+- **Watch:** how many indicators there are, what to look at first, and the latest reports.
 - **Indicators:** the full list with search and type filters. Filtering lowers every slab that doesn't match. Opening one splits its slab into the parts of its score, so I can see where the number came from.
 - **Actors:** actors, malware and campaigns. Pointing at one lights up its links.
 - **Links:** what connects to what.
 - **Sources:** collector health, recent runs and errors. "Preview a failing source" only changes how the page looks, and the page says so while it is on.
+- **Scoring:** how I get to a score out of 100, with a real one worked through.
+
+"Look at first" used to mean any score of 75 or more. On real data that was 201 out of 280, which isn't a short list. Now it means CVEs that attackers already use and that CISA listed in the last 14 days.
 
 My first version was a normal dark dashboard with cards in a row. It worked, but it looked like every other dashboard, so I threw the look away and kept the data.
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
+from backend.scoring import decay, engine
 from backend.tests.test_scoring_api import IP, client, ip_id, scored
 
 
@@ -71,3 +72,17 @@ def test_dashboard_has_no_login_ui(client):
     assert "api key" not in html and "password" not in html and "login" not in html
     assert "localstorage" not in script.lower() and "x-api-key" not in script.lower()
     assert "innerHTML" not in script and "eval(" not in script
+
+
+def test_scoring_page_shows_the_numbers_the_engine_uses(client):
+    script = client.get("/static/app.js").text
+    for name, weight in engine.DEFAULT_WEIGHTS.items():
+        assert f'["{name}", {round(weight * 100)}, ' in script
+    assert f"up to {engine.KEV_BONUS + engine.EPSS_MAX_BONUS}" in script
+    assert f"{engine.KEV_BONUS} points if CISA" in script
+    assert f"up to {engine.EPSS_MAX_BONUS} for the chance" in script
+    assert decay.DEFAULT_HALF_LIFE_DAYS["ipv4"] == 14 and "half in 14 days" in script
+    assert decay.DEFAULT_HALF_LIFE_DAYS["sha256"] == 180 and "hash in 180 days" in script
+    assert decay.DEFAULT_HALF_LIFE_DAYS["cve"] == 365 and "CVE in a year" in script
+    assert decay.KEV_SLOWDOWN == 4 and "four times slower" in script
+    assert engine.CORROBORATION[1] == 0.2 and "a fifth of these points" in script

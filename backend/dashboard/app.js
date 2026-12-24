@@ -8,10 +8,11 @@ const REFRESH_MS = 15000;
 const PAGE = 100;
 const MAX_SLABS = 400;
 const HIGH = 75;
+const FIRST_DAYS = 14; // "look at first" means CISA listed it as exploited this recently
 const $ = id => document.getElementById(id);
 const view = $("view");
 const store = { items: [], total: 0, summary: null, records: [], entities: [], graph: { nodes: [], edges: [] }, key: "" };
-const filter = { q: "", type: "" };
+const filter = { q: "", type: "", first: false };
 let token = 0;
 let shown = "";
 let field = null; // the slab scene
@@ -63,6 +64,11 @@ function show(node) {
 }
 const pane = (...kids) => el("div", { class: "pane" }, ...kids);
 
+// What to look at first: attackers already use it, and CISA listed it in the last two weeks.
+const lookFirst = () => store.items
+  .filter(o => o.exploited_since && Date.now() - new Date(o.exploited_since) < FIRST_DAYS * 864e5)
+  .sort((a, b) => new Date(b.exploited_since) - new Date(a.exploited_since) || b.confidence - a.confidence);
+
 // A row that turns the lamp to its slab while it is pointed at.
 function row(o) {
   const hover = on => () => field?.setHover(on ? o.id : null);
@@ -98,15 +104,20 @@ async function load() {
 // ---------- pages ----------
 function watch() {
   const t = store.summary.totals;
-  const high = store.items.filter(o => (o.confidence ?? 0) >= HIGH).length;
+  const first = lookFirst();
   if (!store.total) {
     show(pane(el("h1", { text: "Nothing on watch yet" }), el("p", { class: "lead", text: "Each buoy is one source. Indicators show up here once the collectors bring in their first reports." })));
     return;
   }
   show(pane(
-    el("h1", { text: `${plural(store.total, "indicator")} on watch. ${high ? `${num(high)} to look at first.` : `None scored ${HIGH} or more.`}` }),
+    el("h1", { text: `${plural(store.total, "indicator")} on watch. ${first.length ? `${num(first.length)} to look at first.` : "Nothing newly exploited."}` }),
     el("p", { class: "lead" }, `Each buoy is one source: ${num(t.active_sources)} switched on, ${num(t.failed_sources) === "0" ? "none" : num(t.failed_sources)} failing. Move over the water to steer the lamp. `, el("a", { class: "link", href: "#/collectors", text: "See every source" })),
-    el("section", {}, el("h2", { text: "Highest confidence" }), el("ol", { class: "list" }, ...store.items.slice(0, 5).map(row))),
+    first.length
+      ? el("section", {}, el("h2", { text: "Look at first" }),
+        el("p", { class: "hint", text: `Attackers already use these, and CISA listed them in the last ${FIRST_DAYS} days. Newest first.` }),
+        el("ol", { class: "list" }, ...first.slice(0, 5).map(row)),
+        first.length > 5 ? el("p", { class: "hint" }, el("a", { class: "link", href: "#/indicators", onclick: () => { filter.first = true; }, text: `See all ${num(first.length)}` })) : null)
+      : el("section", {}, el("h2", { text: "Highest confidence" }), el("ol", { class: "list" }, ...store.items.slice(0, 5).map(row))),
     store.records.length ? el("section", {}, el("h2", { text: "Latest reports" }), el("ul", { class: "says" }, ...store.records.slice(0, 5).map(r =>
       el("li", {}, el("p", { text: r.title }), el("small", {}, `${r.source_name}, `, time(r.published_at || r.collected_at), " ", demo(r.is_demo)))))) : null,
   ));
@@ -117,20 +128,23 @@ async function indicators(mine) {
   // People paste defanged values, so undo that before asking the API.
   if (filter.q) params.set("q", filter.q.replace(/\[\.\]/g, ".").replace(/\[@\]/g, "@").replace(/^hxxp/i, "http"));
   if (filter.type) params.set("type", filter.type);
-  const page = filter.q || filter.type ? await api(`/observables?${params}`) : { items: store.items.slice(0, PAGE), total: store.total };
+  const first = lookFirst();
+  if (!first.length) filter.first = false;
+  const chosen = filter.first ? first.filter(o => o.value.toLowerCase().includes((params.get("q") || "").toLowerCase())) : null;
+  const page = chosen ? { items: chosen, total: chosen.length } : filter.q || filter.type ? await api(`/observables?${params}`) : { items: store.items.slice(0, PAGE), total: store.total };
   if (mine !== token) return;
   const counts = new Map();
   for (const o of store.items) counts.set(o.type, (counts.get(o.type) || 0) + 1);
-  const pick = (type, label, n) => el("button", {
-    class: "pick", type: "button", "aria-pressed": filter.type === type,
-    onclick: () => { filter.type = type; render().then(() => [...view.querySelectorAll(".pick")].find(b => b.getAttribute("aria-pressed") === "true")?.focus()); },
+  const pick = (type, label, n, top = false) => el("button", {
+    class: "pick", type: "button", "aria-pressed": filter.first === top && filter.type === type,
+    onclick: () => { filter.type = type; filter.first = top; render().then(() => [...view.querySelectorAll(".pick")].find(b => b.getAttribute("aria-pressed") === "true")?.focus()); },
   }, label, n ? el("i", { text: n }) : null);
-  field?.setMatch(filter.q || filter.type ? new Set(page.items.map(o => o.id)) : null);
+  field?.setMatch(filter.q || filter.type || filter.first ? new Set(page.items.map(o => o.id)) : null);
   const partial = store.total > store.items.length;
   show(pane(
-    el("h1", { text: filter.q ? `${plural(page.total, filter.type ? `${filter.type} match` : "match", filter.type ? `${filter.type} matches` : "matches")} for “${filter.q}”` : filter.type ? plural(page.total, `${filter.type} indicator`) : plural(page.total, "indicator") }),
-    el("p", { class: "lead", text: `Taller slabs have higher confidence, and a red top means ${HIGH} or more. Choosing a type lowers the rest.` }),
-    el("div", { class: "picks", role: "group", "aria-label": "Filter by type" }, pick("", "All"), ...[...counts].sort((a, b) => b[1] - a[1]).map(([t, n]) => pick(t, t, partial ? 0 : n))),
+    el("h1", { text: filter.q ? `${plural(page.total, filter.type ? `${filter.type} match` : "match", filter.type ? `${filter.type} matches` : "matches")} for “${filter.q}”` : filter.first ? `${num(page.total)} to look at first` : filter.type ? plural(page.total, `${filter.type} indicator`) : plural(page.total, "indicator") }),
+    el("p", { class: "lead", text: filter.first ? `Attackers already use these, and CISA listed them in the last ${FIRST_DAYS} days. Newest first.` : `Taller slabs have higher confidence, and a red top means ${HIGH} or more. Choosing a type lowers the rest.` }),
+    el("div", { class: "picks", role: "group", "aria-label": "Filter by type" }, pick("", "All"), first.length ? pick("", "Look at first", first.length, true) : null, ...[...counts].sort((a, b) => b[1] - a[1]).map(([t, n]) => pick(t, t, partial ? 0 : n))),
     page.items.length ? el("ol", { class: "list" }, ...page.items.map(row)) : el("p", { class: "empty", text: "No indicator matches that. Try part of the value, such as a domain ending." }),
     page.total > page.items.length ? el("p", { class: "hint", text: `Showing the first ${num(page.items.length)} of ${num(page.total)}. Search to narrow it down.` }) : null,
     partial ? el("p", { class: "hint", text: `The scene shows the ${num(store.items.length)} highest scores.` }) : null,
@@ -138,20 +152,28 @@ async function indicators(mine) {
 }
 
 const PART_NAMES = { reliability: "Source reliability", corroboration: "Sources that agree", recency: "How recent it is", enrichment: "Outside lookups", cve_boost: "Known exploitation" };
-async function indicator(id, mine) {
-  const o = await api(`/observables/${encodeURIComponent(id)}`);
-  if (mine !== token) return;
+// One indicator's score as a bar, with the reason for every part under it.
+function working(o) {
   const comps = o.score?.components || {};
   const parts = Object.keys(PART_NAMES).filter(k => comps[k] && comps[k].points > 0).map(k => ({ name: k, label: PART_NAMES[k], points: comps[k].points, detail: comps[k].detail || [] }));
   field?.setStrata(o.id, parts);
-  const score = o.score?.score;
-  const bar = el("div", { class: "sum", role: "img", "aria-label": `Score ${score ?? "not set"} out of 100` });
+  const bar = el("div", { class: "sum", role: "img", "aria-label": `Score ${o.score?.score ?? "not set"} out of 100` });
   const list = el("ul", { class: "parts" });
   for (const p of parts) {
     const seg = el("i"); seg.style.width = `${p.points}%`; seg.style.background = PART_COLORS[p.name]; bar.append(seg);
-    const dot = el("i"); dot.style.background = PART_COLORS[p.name];
-    list.append(el("li", {}, dot, el("span", { text: p.label }), el("b", { text: p.points.toFixed(1) }), el("small", { text: p.detail.join("; ") })));
+    list.append(part(p.name, p.label, p.points.toFixed(1), p.detail.join("; ")));
   }
+  return parts.length ? el("section", {}, bar, list) : el("p", { class: "empty", text: "This one has not been scored yet." });
+}
+function part(name, label, points, why) {
+  const dot = el("i"); dot.style.background = PART_COLORS[name];
+  return el("li", {}, dot, el("span", { text: label }), el("b", { text: points }), el("small", { text: why }));
+}
+
+async function indicator(id, mine) {
+  const o = await api(`/observables/${encodeURIComponent(id)}`);
+  if (mine !== token) return;
+  const score = o.score?.score;
   const quotes = [];
   const seen = new Set();
   for (const s of o.sightings) { const k = `${s.source_name}|${s.snippet}`; if (!seen.has(k)) { seen.add(k); quotes.push(s); } }
@@ -159,7 +181,8 @@ async function indicator(id, mine) {
   show(pane(
     el("div", {}, el("a", { class: "back", href: "#/indicators", text: "All indicators" }), el("h1", { class: "value", text: o.defanged_value })),
     el("div", { class: "verdict" }, el("strong", { text: score ?? "–" }), el("p", {}, `out of 100. ${o.type}, seen by ${plural(o.source_count, "source")}, last ${ago(o.last_seen)}. `, demo(o.is_demo))),
-    parts.length ? el("section", {}, bar, list) : el("p", { class: "empty", text: "This one has not been scored yet." }),
+    working(o),
+    el("p", { class: "hint" }, el("a", { class: "link", href: "#/scoring", text: "How scoring works" })),
     el("section", {}, el("h2", { text: "Linked to" }),
       o.links.length ? el("ul", { class: "list" }, ...o.links.map(l => el("li", {}, el("button", { class: "row", type: "button", onclick: () => go(l.target_type === "entity" ? `actors/${l.target_id}` : `indicators/${l.target_id}`) },
         el("span", { class: "n", text: l.source_count }), el("span", { text: l.target_name }), el("span", { class: "t", text: `${l.kind.replace("-", " ")}${l.valid_to ? ", expired" : ""}` })))))
@@ -168,6 +191,34 @@ async function indicator(id, mine) {
     el("section", {}, el("h2", { text: "What the sources said" }),
       quotes.length ? el("ul", { class: "says" }, ...quotes.slice(0, 8).map(s => el("li", {}, el("p", { text: s.snippet }), el("small", {}, `${s.source_name}, `, time(s.seen_at))))) : el("p", { class: "empty", text: "No quotes stored." })),
     techniques.length ? el("section", {}, el("h2", { text: "ATT&CK techniques" }), el("ul", { class: "says" }, ...techniques.map(a => el("li", {}, el("p", {}, el("b", { text: a.name }), "  ", el("span", { class: "mono soft", text: a.technique_id })), el("small", { text: a.tactic.replace(/-/g, " ") }))))) : null,
+  ));
+}
+
+// The numbers here are the defaults in backend/scoring/engine.py. A test keeps the two the same.
+const RULES = [
+  ["reliability", 35, "How much I trust the source. Each one has a letter from A (completely reliable) to E (unreliable). An A earns almost all of these points."],
+  ["corroboration", 25, "One source on its own earns a fifth of these points. Five or more separate sources earn them all. Every CISA feed counts as the same source."],
+  ["recency", 20, "These points fade with time. An IP address loses half in 14 days, a file hash in 180 days and a CVE in a year. A CVE that attackers already use fades four times slower."],
+  ["enrichment", 20, "What VirusTotal, AbuseIPDB and the age of a domain say, when those lookups are switched on."],
+];
+const exampleOf = () => lookFirst()[0] || store.items[0];
+async function scoring(mine) {
+  const pick = exampleOf();
+  const o = pick ? await api(`/observables/${pick.id}`) : null;
+  if (mine !== token) return;
+  const share = RULES.slice(0, 3).map(r => (r[1] / 0.8).toFixed(1));
+  show(pane(
+    el("h1", { text: "How I score out of 100" }),
+    el("p", { class: "lead", text: "Each threat earns points in four parts, and I add them up. A higher score means I trust the warning more and look at it sooner." }),
+    el("section", {}, el("h2", { text: "The four parts" }), el("ul", { class: "parts" }, ...RULES.map(([name, most, why]) => part(name, PART_NAMES[name], `up to ${most}`, why)))),
+    el("section", {}, el("h2", { text: "Extra points for CVEs" }), el("ul", { class: "parts" },
+      part("cve_boost", PART_NAMES.cve_boost, "up to 25", "15 points if CISA says attackers already use it, and up to 10 for the chance that they soon will (EPSS). These fade with time too. A score never goes above 100."))),
+    el("section", {}, el("h2", { text: "When something is missing" }),
+      el("p", { class: "lead", text: `If a part has no data, the other parts share its points, so a threat isn't marked down for something I couldn't check.${PUBLIC ? ` Outside lookups are off on this public site, so the first three parts are worth up to ${share[0]}, ${share[1]} and ${share[2]} here.` : ""}` })),
+    o ? el("section", {}, el("h2", { text: "A real example" }),
+      el("p", { class: "lead" }, el("a", { class: "link mono", href: `#/indicators/${o.id}`, text: o.defanged_value }), ` scored ${o.score?.score ?? "–"}. `, demo(o.is_demo)), working(o)) : null,
+    el("section", {}, el("h2", { text: "What a score can't tell" }),
+      el("p", { class: "lead", text: "A high score doesn't mean every company is affected. I also chose these points myself, and I haven't tested them against real analysts' decisions yet." })),
   ));
 }
 
@@ -285,7 +336,7 @@ function sourcesPage() {
 }
 
 // ---------- routing ----------
-const PAGES = ["overview", "indicators", "actors", "graph", "collectors"];
+const PAGES = ["overview", "indicators", "actors", "graph", "collectors", "scoring"];
 function route() {
   const [name, arg] = (location.hash.replace(/^#\/?/, "") || "overview").split("/");
   return { name: PAGES.includes(name) ? name : "overview", arg };
@@ -296,9 +347,10 @@ async function render() {
   const mine = ++token;
   const { name, arg } = route();
   for (const a of document.querySelectorAll("#nav a")) a.dataset.view === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  const open = name === "indicators" && arg ? Number(arg) : null;
+  const open = name === "indicators" && arg ? Number(arg) : name === "scoring" ? exampleOf()?.id ?? null : null;
   const onSea = name === "overview" || name === "collectors";
   document.body.dataset.scene = onSea ? "sea" : "field";
+  document.body.dataset.page = name;
   sea?.setActive(onSea);
   field?.setActive(!onSea);
   if (!onSea || (name === "overview" && buoys.pin >= 0)) { buoys.preview = false; pinBuoy(-1); }
@@ -311,6 +363,7 @@ async function render() {
     else if (name === "indicators") await (arg ? indicator(arg, mine) : indicators(mine));
     else if (name === "actors") await (arg ? actor(arg, mine) : actors());
     else if (name === "graph") linksPage();
+    else if (name === "scoring") await scoring(mine);
     else sourcesPage();
     if (mine === token) notice("");
   } catch (error) {
@@ -353,7 +406,7 @@ addEventListener("keydown", e => {
   }
 });
 addEventListener("hashchange", () => {
-  if (route().name !== "indicators") { filter.q = filter.type = ""; $("q").value = ""; }
+  if (route().name !== "indicators") { filter.q = filter.type = ""; filter.first = false; $("q").value = ""; }
   render();
 });
 

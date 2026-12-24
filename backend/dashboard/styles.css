@@ -100,6 +100,7 @@ ul,ol{list-style:none;padding:0}
 .sum{display:flex;gap:2px;height:16px;margin:26px 0 12px;background:var(--slate);border-radius:3px;overflow:hidden}
 .sum i{display:block;height:100%;transform-origin:left;animation:grow 700ms var(--move) both 300ms}
 @keyframes grow{from{transform:scaleX(0)}}
+@media(min-width:860px){[data-page=scoring] .pane,[data-page=indicators] .pane:has(.parts){background:linear-gradient(90deg,rgb(12 16 19/.9) 88%,transparent)}}
 .parts li{display:grid;grid-template-columns:12px 1fr auto;gap:2px 12px;padding:9px 0;align-items:baseline}
 .parts li>i{width:12px;height:12px;border-radius:2px;align-self:center}
 .parts li>b{font-variant-numeric:tabular-nums}
@@ -141,8 +142,8 @@ td.num,th.num{text-align:right;padding-right:26px;font-variant-numeric:tabular-n
   body{overflow:auto}
   .bar{height:auto;flex-wrap:wrap;gap:4px 14px;padding:12px var(--gut) 8px;background:linear-gradient(var(--night) 72%,transparent)}
   #find{width:150px}kbd{display:none}#q{font-size:16px;padding-right:12px}
-  #nav{order:3;width:100%;overflow-x:auto;margin:0 -10px;scrollbar-width:none}
-  #nav a{padding:9px 10px;white-space:nowrap}
+  #nav{order:3;width:100%;overflow-x:auto;margin:0 -6px;scrollbar-width:none}
+  #nav{gap:0}#nav a{padding:9px 6px;font-size:14.5px;white-space:nowrap}
   .stage{position:absolute;height:62svh}
   .nosea [data-scene=sea]{background-size:auto 62svh;background-attachment:scroll}
   #tag{position:absolute;top:76px}
