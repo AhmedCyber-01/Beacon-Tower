@@ -1,0 +1,14 @@
+Blocked cases
+PASS  No key reads records                           expected 401, got 401
+PASS  Wrong key reads records                        expected 401, got 401
+PASS  Reader opens a raw document                    expected 403, got 403
+PASS  Reader starts a collection                     expected 403, got 403
+PASS  Reader switches a source on                    expected 403, got 403
+Allowed cases
+PASS  Reader reads records                           expected 200, got 200
+PASS  Admin switches a source on                     expected 200, got 200
+Gaps I looked for
+INFO  100 wrong keys in a row: 100 answers of 401
+INFO  /docs without a key: 200
+INFO  /openapi.json without a key: 200
+INFO  /metrics without a key: 200

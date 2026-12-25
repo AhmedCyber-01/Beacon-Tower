@@ -29,6 +29,10 @@ I only collect public information, and I follow each site's rules. Nothing from 
 
 I picked one CVE from the site and worked through it like a SOC analyst: what it is, who is at risk, how to spot it in Splunk and how to fix it. It's here: [CVE-2026-123903 in VMware vCenter](docs/investigations/CVE-2026-123903.md).
 
+## A security assessment I did
+
+I also checked Beacon-Tower the way a security team checks a new system: 14 questions, 20 controls matched to ISO 27001 and NIST SP 800-53, access tests, and a risk register with 10 findings. It's here: [security assessment](security-assessment/README.md).
+
 ## How I run it
 
 The live site is a small version that only covers CVEs. The full project also tracks IP addresses, file hashes, links and threat actors. To run the full project on my own computer, I use [Docker](https://www.docker.com/products/docker-desktop/), which installs and starts all the parts for me.
